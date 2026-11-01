@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Salute · Diego OS</title>
+<title>Salute · DiegoOS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icona-180.png">
 <meta name="theme-color" content="#050505">
@@ -36,6 +36,9 @@
    bottone «Foto» risultavano coperti. 186 lo porta sopra anche la striscia
    dei suggerimenti (150 + 24 di altezza). */
 @media (max-width:760px){#pelli{bottom:calc(186px + env(safe-area-inset-bottom))}}
+/* 31/10: #pelli dichiara display:flex, che batte l'attributo hidden del browser:
+   senza questa riga la striscia restava a schermo anche «nascosta». */
+#pelli[hidden]{display:none !important}
 *{box-sizing:border-box;scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{width:0;height:0;display:none}
 html,body{margin:0;height:100%}
@@ -157,7 +160,7 @@ a{color:var(--accento);text-decoration:none}
 #statoriga.si{display:flex}
 /* overflow-y:auto anche su desktop: con una finestra piu' bassa del mockup
    la griglia non si taglia, scorre (collaudo Diego 13/09) */
-.pane{display:none;flex:1;min-height:0;overflow-y:auto;padding:8px 24px 84px}
+.pane{display:none;flex:1;min-height:0;overflow-y:auto;padding:8px 24px 150px}
 .pane.on{display:grid;grid-template-columns:1fr 1fr 1fr;grid-auto-rows:minmax(126px,auto);gap:10px}
 .card{overflow:hidden}
 /* minimi per riga: sotto quella soglia la PANE scorre invece di tagliare le card */
@@ -167,6 +170,10 @@ a{color:var(--accento);text-decoration:none}
 .pane[data-pane="brain"].on{grid-template-rows:minmax(205px,1fr) minmax(205px,1fr) minmax(252px,1.22fr)}
 #diario30{display:none;align-items:center;gap:12px;padding:6px 24px 14px;border-top:1px solid rgba(var(--luce-rgb),.08)}
 #diario30.si{display:flex}
+/* 31/10 (review giro 1, punto 1): anche sul Mac il diario sta nella colonna
+   SOTTO la barra di Ada, che galleggia a 20px dal fondo (piu' i suggerimenti):
+   lo spazio riservato lo porta sopra. Costa ~110px alla sola tab Obiettivi. */
+#diario30.si{margin-bottom:112px}
 #barraAlfred{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:660px;background:var(--vetro);backdrop-filter:var(--vetro-filtro-forte);-webkit-backdrop-filter:var(--vetro-filtro-forte);border:1px solid var(--bordo-forte);border-radius:16px;padding:11px 14px;box-shadow:var(--ombra-alfred),inset 0 1px 0 rgba(var(--luce-rgb),.09);z-index:70;
   transition:width .28s cubic-bezier(.2,.8,.2,1),padding .28s ease,border-radius .28s ease,left .28s ease,transform .28s ease}
 #barraAlfred .dentro{display:flex;align-items:center;gap:11px}
@@ -194,6 +201,10 @@ a{color:var(--accento);text-decoration:none}
 /* risposta di Ada: scheda in vetro sopra il contenuto */
 #alfredSuggerimenti{display:none;position:absolute;left:50%;bottom:86px;transform:translateX(-50%);z-index:68;gap:6px;flex-wrap:wrap;justify-content:center;max-width:660px}
 #alfredSuggerimenti.si{display:flex}
+/* 31/10: i suggerimenti galleggiano SOPRA le schede per 5 secondi; col fondo
+   trasparente il loro testo si mescolava a quello sotto («Fibra» dentro
+   «Cosa mangio stasera?»). Fondo pieno della superficie, uguale nelle pelli. */
+#alfredSuggerimenti .chip{background:rgba(var(--superficie-rgb),.96);border-color:var(--bordo-forte);color:var(--testo2);box-shadow:0 4px 14px rgba(var(--ombra-rgb),.35)}
 #alfredRisposta{display:none;position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:660px;max-height:46%;z-index:69;background:rgba(var(--superficie-rgb),.66);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border:1px solid var(--bordo-forte);border-radius:16px;padding:14px;box-shadow:var(--ombra-alfred);flex-direction:column;gap:9px}
 #alfredRisposta.si{display:flex}
 #alfredRispTesto{color:var(--testo1);font:400 13px/1.55 var(--font-ui);overflow-y:auto;min-height:0;white-space:pre-wrap}
@@ -252,7 +263,12 @@ a{color:var(--accento);text-decoration:none}
   .pane[data-pane="oggi"].ordine-mockup>[data-blocco="cheto"]{order:8}
   .pane[data-pane="oggi"].ordine-mockup>[data-blocco="lasettimana"]{order:9}
   .pane[data-pane="oggi"].ordine-mockup>[data-blocco="tdee"]{order:10}
-  #diario30.si{padding:6px 16px 10px}
+  /* 31/10: sul telefono la striscia del diario sta nella colonna subito sopra
+     il dock, cioe' SOTTO la barra di Ada che galleggia a 84px dal fondo. Sul
+     pieghevole chiuso (474x696) il suo «espandi» non si raggiungeva in nessun
+     modo (#colonna non scorre). Il margine la porta sopra la barra; costa
+     ~60px di altezza alla sola tab Obiettivi. */
+  #diario30.si{padding:6px 16px 10px;margin-bottom:84px}
   /* la barra GALLEGGIA in trasparenza sopra il contenuto: mai una fascia
      da parte a parte (collaudo Diego 13/09, sera) */
   #barraAlfred{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);
@@ -308,8 +324,18 @@ a{color:var(--accento);text-decoration:none}
 .pane.riordino>[data-blocco].bersaglio{outline:2px dashed rgba(var(--accento-rgb),.55);outline-offset:2px}
 #riordinoAvviso{display:none;position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:85;background:rgba(var(--superficie-rgb),.9);border:1px solid var(--accento-bordo);border-radius:12px;padding:8px 16px;color:var(--testo1);font:400 12px var(--font-ui)}
 #riordinoAvviso.si{display:block}
-#login{position:fixed;inset:0;z-index:90;background:var(--fondo);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+/* z-index 950: sopra il selettore della pelle (#pelli, 900). Prima l'ingresso
+   stava a 90 e la barra delle pelli galleggiava SOPRA la schermata del codice:
+   era l'unica cosa «viva» che Diego vedeva, e non apriva niente (31/10). */
+#login{position:fixed;inset:0;z-index:950;background:var(--fondo);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
 #login.si{display:flex}
+.card.attesa.scheletro{min-height:110px;background:linear-gradient(90deg,rgba(var(--luce-rgb),.03),rgba(var(--luce-rgb),.07),rgba(var(--luce-rgb),.03));background-size:200% 100%;animation:scheletro 1.4s ease-in-out infinite}
+@keyframes scheletro{0%{background-position:100% 0}100%{background-position:-100% 0}}
+/* Face ID e' la via principale: bottone pieno, alto come un pollice (52px) */
+#entraBio{min-height:52px;font:600 16px var(--font-ui);border-radius:12px}
+#entraBio[hidden]{display:none}
+#login .bott2{min-height:44px;font-size:14px}
+#login .oppure{color:var(--testo4);font:400 11px var(--font-ui);text-align:center;letter-spacing:.04em;margin-top:4px}
 #login .scheda{background:var(--vetro);border:1px solid var(--bordo);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px;width:min(320px,86vw);backdrop-filter:var(--vetro-filtro);-webkit-backdrop-filter:var(--vetro-filtro)}
 
 /* ═══ 16px SUI CAMPI DI SCRITTURA — antizoom di Safari (28/10) ═══
@@ -328,10 +354,13 @@ input,select,textarea,.campo,#alfredTesto,#sedeMisura,#sedeValore{font-size:16px
 <div id="sfondo"><i id="alone1" class="alone"></i><i id="alone2" class="alone"></i><i id="alone3" class="alone"></i></div>
 
 <div id="login"><div class="scheda">
-  <div style="color:var(--testo1);font:500 16px var(--font-ui)">Salute · Diego OS</div>
-  <div style="color:var(--testo3);font:400 12px var(--font-ui)">Inserisci il codice di accesso. Resta salvato SOLO su questo dispositivo.</div>
-  <input id="tok" class="campo" type="password" autocomplete="current-password" placeholder="codice">
-  <button class="bott" onclick="entra()">Entra</button>
+  <div style="color:var(--testo1);font:500 16px var(--font-ui)">Salute · DiegoOS</div>
+  <button id="entraBio" class="bott" type="button" onclick="entraConBio()">Entra con Face ID</button>
+  <div id="bioNota" class="nota"></div>
+  <div class="oppure">oppure con il codice</div>
+  <input id="tok" class="campo" type="password" autocomplete="current-password" placeholder="codice" onkeydown="if(event.key==='Enter')entra()">
+  <button class="bott2" type="button" onclick="entra()">Entra col codice</button>
+  <div class="nota">Il codice resta salvato SOLO su questo dispositivo.</div>
   <div id="loginErr" style="color:var(--attenzione);font:400 11.5px var(--font-ui)"></div>
 </div></div>
 
@@ -342,7 +371,7 @@ input,select,textarea,.campo,#alfredTesto,#sedeMisura,#sedeValore{font-size:16px
     <div class="logo">D</div>
     <div style="display:flex;flex-direction:column;gap:8px;align-items:center">
       <div class="voce on" data-amb="salute" onclick="tornaSalute()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="nome">Salute</span></div>
-      <div class="voce" data-amb="finance" onclick="avvisoRiordino('Finance arriva qui a breve: per ora vive nella vecchia dashboard (index-v1-superata.html)')"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/></svg><span class="nome">Finance</span></div>
+      <div class="voce" data-amb="finance" onclick="location.href='tesoreria.html'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/></svg><span class="nome">Finance</span></div>
       <div class="voce" data-amb="outfit" onclick="vaiAmbito('outfit')"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46A2 2 0 0 0 2.28 5.7l.58 3.47a1 1 0 0 0 .99.83H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.83l.58-3.47a2 2 0 0 0-1.34-2.24Z"/></svg><span class="nome">Outfit</span></div>
       <div class="voce" data-amb="alfred" onclick="apriAlfred()"><span class="sfera" style="width:19px;height:19px"><i class="rosa" style="filter:blur(4px)"></i><i class="blu" style="filter:blur(5px)"></i></span><span class="nome">Ada</span></div>
     </div>
@@ -352,7 +381,7 @@ input,select,textarea,.campo,#alfredTesto,#sedeMisura,#sedeValore{font-size:16px
   <div id="colonna">
     <div id="testata">
       <span style="display:flex;color:rgba(var(--luce-rgb),.45)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></span>
-      <div class="modulo">Salute</div>
+      <div class="modulo" id="modTitolo">Salute</div>
       <div id="pillola" onclick="barraApri();document.getElementById('alfredTesto').focus()">
         <span class="sfera" style="width:20px;height:20px"><i class="rosa" style="filter:blur(4px)"></i><i class="blu" style="filter:blur(5px)"></i></span>
         <span>Chiedi ad Ada, o dillo a voce</span>
@@ -413,7 +442,7 @@ input,select,textarea,.campo,#alfredTesto,#sedeMisura,#sedeValore{font-size:16px
 
     <div id="dockMobile">
       <div class="voce on" onclick="tornaSalute()" data-amb="salute"><span style="display:flex"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="nome">SALUTE</span></div>
-      <div class="voce" onclick="avvisoRiordino('Finance arriva qui a breve: per ora vive nella vecchia dashboard (index-v1-superata.html)')"><span style="display:flex"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/></svg></span><span class="nome">FINANCE</span></div>
+      <div class="voce" onclick="location.href='tesoreria.html'"><span style="display:flex"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/></svg></span><span class="nome">FINANCE</span></div>
       <div class="voce" onclick="vaiAmbito('outfit')" data-amb="outfit"><span style="display:flex"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46A2 2 0 0 0 2.28 5.7l.58 3.47a1 1 0 0 0 .99.83H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.83l.58-3.47a2 2 0 0 0-1.34-2.24Z"/></svg></span><span class="nome">OUTFIT</span></div>
       <div class="voce" id="dockAda" onclick="apriAlfred()"><span class="sfera" style="width:19px;height:19px"><i class="rosa" style="filter:blur(4px)"></i><i class="blu" style="filter:blur(5px)"></i></span><span class="nome">ADA</span></div>
     </div>
@@ -424,17 +453,97 @@ input,select,textarea,.campo,#alfredTesto,#sedeMisura,#sedeValore{font-size:16px
 <script>
 /* ═══ NUCLEO — stessi pattern della pagina precedente (token, api, esc) ═══ */
 var API_BASE='https://icsafmrkndgdksybagky.supabase.co/functions/v1/health-app';
-var TOK=localStorage.getItem('app_token')||localStorage.getItem('dos_token')||'';
+/* ═══ SESSIONE — disegno del capo (31/10, giro 3) ═══
+   UNA sola fonte di verita': il token in localStorage (condiviso con le altre
+   pagine e le altre schede). Ogni richiesta legge il token AL MOMENTO
+   DELL'INVIO e porta con se' {generazione, token}. Una risposta si APPLICA solo
+   se la generazione e' ancora quella corrente E il token usato e' ancora quello
+   in localStorage: altrimenti si scarta in silenzio. Ogni cambio di sessione
+   (accesso, Face ID attivato, uscita, altra scheda) alza la generazione. */
+var GEN=0, TOK='';
+function leggiToken(){try{return localStorage.getItem('app_token')||localStorage.getItem('dos_token')||'';}catch(e){return TOK;}}
+TOK=leggiToken();
+/* ═══ IL CANCELLO UNICO — disegno S1-S3 del capo (giro 4) ═══
+   Tutto cio' che e' asincrono e tocca la rete passa da sessione.esegui(lavoro):
+   la generazione si cattura AL VIA; al termine, se e' cambiata (uscita,
+   accesso nuovo, Face ID attivato, altra scheda, 401), il risultato si SCARTA
+   in silenzio, errori compresi: nessun then/catch/finally di chi aspetta
+   viene chiamato. Se il risultato scartato e' un TOKEN appena emesso (accesso o
+   registrazione finiti dopo un'uscita), il cancello lo REVOCA invece di
+   salvarlo (S2). Nessun'altra funzione chiama la rete: _rete e' l'unico
+   fetch, i soli chiamanti sono i «lavoro*», e i lavori si usano solo dentro
+   sessione.esegui (lo verifica il censimento statico del test).
+   Buco segnalato al capo e chiuso: scartando anche i finally, gli stati di
+   attesa (Ada occupata, Face ID in corso) resterebbero bloccati; per questo
+   ogni nuova generazione li azzera (azzeraStatoSessione). */
+var sessione={
+  /* review disegno 4 giro 2 (bloccante B): si catturano generazione E token
+     (letto da localStorage) all'avvio, e al termine si verificano ENTRAMBI
+     contro i valori correnti: un'altra scheda che ha gia' salvato un token
+     nuovo, prima che arrivi l'evento storage, basta a scartare il risultato. */
+  vivo:function(g,tok){ return g===GEN && tok===leggiToken(); },
+  esegui:function(lavoro,seScartato){
+    var g=GEN, tok=leggiToken(), p;
+    try{p=Promise.resolve(lavoro());}catch(e){p=Promise.reject(e);}
+    return new Promise(function(ok,ko){
+      p.then(function(v){ if(sessione.vivo(g,tok)) ok(v); else if(seScartato) seScartato(v); },
+             function(e){ if(sessione.vivo(g,tok)) ko(e); });
+    });
+  },
+  dopo:function(ms,fn){ var g=GEN, tok=leggiToken(); return setTimeout(function(){ if(sessione.vivo(g,tok)) fn(); },ms); },
+  /* review disegno 4 (bloccante 2): un'operazione LUNGA che non e' una
+     richiesta (lettura di un file, dettatura) cattura la generazione al SUO
+     avvio, non alla chiamata api che fara' dopo. Al cambio di sessione viene
+     INTERROTTA (interrompi) e i suoi completamenti si scartano: op.viva() e'
+     falso, e chi la usa non invia piu' niente. */
+  attive:[],
+  operazione:function(interrompi){
+    var g=GEN, tok=leggiToken(), op={viva:function(){return sessione.vivo(g,tok);}, interrompi:interrompi||function(){}};
+    op.fine=function(){var i=sessione.attive.indexOf(op); if(i>=0) sessione.attive.splice(i,1);};
+    sessione.attive.push(op); return op;
+  }
+};
+function azzeraStatoSessione(){
+  if(typeof ALFRED_OCCUPATO!=='undefined') ALFRED_OCCUPATO=false;
+  BIO_IN_CORSO=null;
+  /* il testo scritto o dettato nella sessione chiusa non resta pronto a partire
+     nella prossima (review disegno 4 giro 2, bloccante A) */
+  var campo=document.getElementById&&document.getElementById('alfredTesto'); if(campo) campo.value='';
+}
+function nuovaGenerazione(){
+  GEN++; TOK=leggiToken(); azzeraStatoSessione();
+  sessione.attive.splice(0).forEach(function(op){try{op.interrompi();}catch(e){}});
+}
+/* la pagina gira con TOK; se in localStorage c'e' un token diverso (un'altra
+   scheda, un altro evento) ci si allinea: generazione nuova e ricarica */
+function riallinea(msg){
+  var t=leggiToken(); if(t===TOK) return;
+  nuovaGenerazione();
+  if(t){document.getElementById('login').classList.remove('si'); avvia();}
+  else mostraIngresso(msg||'Sei uscito da un\'altra finestra.');
+}
+/* toglie le chiavi SOLO se contengono ancora il token indicato: mai quelle
+   che un'altra scheda (o un accesso nuovo) ha gia' sostituito */
+function togliChiavi(t){
+  try{['app_token','dos_token'].forEach(function(k){if(localStorage.getItem(k)===t)localStorage.removeItem(k);});}catch(e){}
+}
+function cambiaSessione(t){
+  if(t){try{localStorage.setItem('app_token',t);localStorage.setItem('dos_token',t);}catch(e){}}
+  nuovaGenerazione(); TOK=t||leggiToken();
+}
+/* l'UNICO punto che parla con la rete */
+function _rete(url,o){return fetch(url,o);}
 function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-function api(p,corpo){
+function lavoroApi(p,corpo,opz){
   /* il flag serve perché l'abort può scattare anche mentre si legge il CORPO
      della risposta: il segnale copre tutta la richiesta, non solo gli header */
   var c=new AbortController(); var scaduto=false;
   var t=setTimeout(function(){scaduto=true;c.abort();},120000);
-  var o={headers:{'x-app-token':TOK,'content-type':'application/json'},signal:c.signal};
+  var tokUsato=(opz&&opz.token)||leggiToken();   /* il token AL MOMENTO DELL'INVIO */
+  var o={headers:{'x-app-token':tokUsato,'content-type':'application/json'},signal:c.signal};
   if(corpo){o.method='POST';o.body=JSON.stringify(corpo);}
-  return fetch(API_BASE+p,o).then(function(r){
-    if(r.status===401){document.getElementById('login').classList.add('si');var e401=new Error('sessione scaduta');e401.stato=401;throw e401;}
+  return _rete(API_BASE+p,o).then(function(r){
+    if(r.status===401){var e401=new Error('sessione scaduta');e401.stato=401;e401.token=tokUsato;throw e401;}
     if(!r.ok) return r.json().catch(function(){return null;}).then(function(e){
       /* i FATTI dell'errore viaggiano strutturati (design R9): chi consuma
          classifica su stato e corpo, mai sul testo del messaggio */
@@ -447,13 +556,222 @@ function api(p,corpo){
     throw e;
   }).finally(function(){clearTimeout(t);});
 }
+function api(p,corpo,opz){
+  var prova=!!(opz&&opz.token);   /* verifica di un codice non ancora salvato */
+  return sessione.esegui(function(){return lavoroApi(p,corpo,opz);}).catch(function(e){
+    /* qui si arriva SOLO se la generazione e' ancora quella: e' il 401 della
+       sessione corrente. Si toglie (solo se le chiavi la contengono ancora) e
+       si alza la generazione: tutto il resto ancora in volo si scarta. */
+    if(e&&e.stato===401&&!prova){
+      /* review disegno 4 (bloccante 3): il 401 vale SOLO se il token con cui la
+         richiesta e' partita e' ancora quello in localStorage. Se un'altra
+         scheda l'ha gia' sostituito (e l'evento storage non e' ancora
+         arrivato), il 401 non tocca niente: la pagina si riallinea. */
+      if(e.token===leggiToken()){
+        togliChiavi(e.token); nuovaGenerazione();
+        mostraIngresso('Accesso scaduto: rientra con Face ID o col codice.');
+      } else riallinea();
+    }
+    throw e;
+  });
+}
 function entra(){
-  var t=document.getElementById('tok').value.trim(); if(!t) return;
-  TOK=t;
-  api('/api/qualita').then(function(){
-    localStorage.setItem('app_token',t);localStorage.setItem('dos_token',t);
+  var campoCodice=document.getElementById('tok');
+  var t=campoCodice.value.trim(); if(!t) return;
+  campoCodice.value='';   /* review disegno 4 (bloccante 1): il codice non resta nel campo dopo l'uso */
+  api('/api/qualita',null,{token:t}).then(function(){
+    cambiaSessione(t);
     document.getElementById('login').classList.remove('si'); avvia();
+    offriBio(t);
   }).catch(function(e){document.getElementById('loginErr').textContent=(e&&e.stato===401)?'Codice sbagliato.':'Servizio non raggiungibile ora ('+e.message+'): il codice potrebbe essere giusto, riprova.';});
+}
+
+/* ═══ INGRESSO CON FACE ID / PASSKEY (31/10) ═══
+   PERCHE' C'E'. Diego entrava con Face ID dalla vecchia index.html (oggi
+   index-v1-superata.html): li' viveva l'ingresso biometrico, e salute.html
+   leggeva soltanto il token lasciato da quella pagina. Il 13/09 (commit
+   6fcb76a) l'app ha cominciato ad aprirsi direttamente qui, e l'ingresso
+   biometrico e' rimasto nella pagina superata: finita la sessione, restava
+   solo il codice. Questo blocco riporta QUI lo stesso flusso della v1:
+   - stessa edge function `porta`, stessi quattro percorsi, stessi campi;
+   - stesso token di sessione salvato nelle STESSE due chiavi (dos_token e
+     app_token), che health-app accetta come x-app-token (app_sessione_valida)
+     e che leggono anche tesoreria/vestiario/dieta/spesa/psicologa.
+   Due differenze volute dalla v1, entrambe per non scrivere a vuoto:
+   - la v1 chiamava /accedi/opzioni a OGNI comparsa dell'ingresso solo per
+     decidere se mostrare il bottone, e ogni chiamata crea una sfida nel
+     database. Qui si chiama solo quando Diego tocca Face ID;
+   - l'indirizzo di porta si ricava da API_BASE: se API_BASE non e' quello di
+     produzione (il collaudo locale lo dirotta), Face ID non si offre, cosi'
+     una copia locale non tocca MAI la porta vera. */
+var PORTA_BASE=/\/functions\/v1\/health-app$/.test(API_BASE)?API_BASE.replace(/health-app$/,'porta'):'';
+var BIO_IN_CORSO=null;
+function salvaAccesso(t){cambiaSessione(t);}
+function bioPossibile(){
+  return !!(PORTA_BASE && window.isSecureContext && window.PublicKeyCredential &&
+    typeof navigator!=='undefined' && navigator.credentials && navigator.credentials.get);
+}
+function mostraIngresso(msg){
+  var bio=bioPossibile();
+  document.getElementById('entraBio').hidden=!bio;
+  document.getElementById('bioNota').textContent=bio?'':
+    (PORTA_BASE?'Face ID non è disponibile in questo browser: entra col codice.'
+               :'Qui Face ID non c\'è (copia locale o di prova): entra col codice.');
+  document.getElementById('loginErr').textContent=msg||'';
+  document.getElementById('tok').value='';   /* uscita, 401, avvio: il campo del codice parte sempre vuoto */
+  document.getElementById('login').classList.add('si');
+}
+/* base64url <-> byte: porta parla base64url (simplewebauthn), il browser byte */
+function _b2u(b){var a=new Uint8Array(b),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function _u2b(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';
+  var r=atob(s),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+function dispositivo(){try{return String(navigator.userAgent||'').slice(0,80);}catch(e){return '';}}
+function erroreUmano(m){var e=new Error(m);e.umano=true;return e;}
+/* POST a porta. Solo le due intestazioni che porta ammette (CORS):
+   content-type quando c'e' un corpo, x-app-token solo per registrare. */
+function _porta(percorso,corpo,codice){
+  var c=new AbortController(); var t=setTimeout(function(){c.abort();},30000);
+  var h={}; if(corpo!==undefined) h['content-type']='application/json'; if(codice) h['x-app-token']=codice;
+  var o={method:'POST',headers:h,signal:c.signal}; if(corpo!==undefined) o.body=JSON.stringify(corpo);
+  return _rete(PORTA_BASE+percorso,o).then(function(r){
+    return r.json().catch(function(){return null;}).then(function(d){return {stato:r.status,ok:r.ok,d:d||{}};});
+  }).finally(function(){clearTimeout(t);});
+}
+/* revoca di un token su porta /esci: per l'uscita e per i token arrivati a
+   una generazione superata (S2). Il risultato non interessa a nessuno. */
+function lavoroRevoca(t){ return (PORTA_BASE&&t&&t.length>=24)?_porta('/esci',undefined,t).catch(function(){}):Promise.resolve(); }
+function revoca(t){ return sessione.esegui(function(){return lavoroRevoca(t);}).catch(function(){}); }
+/* se il cancello scarta un TOKEN (accesso/registrazione finiti dopo un cambio
+   di sessione), lo revoca invece di salvarlo */
+function revocaSeToken(t){ if(typeof t==='string'&&t) revoca(t); }
+function lavoroAccessoBio(){
+  return _porta('/accedi/opzioni').then(function(r){
+    if(r.stato===404) throw erroreUmano('Nessun Face ID registrato: entra col codice, poi attivalo quando te lo propone.');
+    if(!r.ok||!r.d.opzioni) throw erroreUmano('Il servizio di accesso non risponde (HTTP '+r.stato+'): entra col codice.');
+    var op=r.d.opzioni, idSfida=r.d.id_sfida;
+    op.challenge=_u2b(op.challenge);
+    (op.allowCredentials||[]).forEach(function(c){c.id=_u2b(c.id);});
+    return navigator.credentials.get({publicKey:op}).then(function(cred){
+      if(!cred) throw erroreUmano('Face ID non ha restituito niente: riprova o entra col codice.');
+      var risposta={id:cred.id,rawId:_b2u(cred.rawId),type:cred.type,
+        clientExtensionResults:cred.getClientExtensionResults?cred.getClientExtensionResults():{},
+        response:{authenticatorData:_b2u(cred.response.authenticatorData),
+          clientDataJSON:_b2u(cred.response.clientDataJSON),
+          signature:_b2u(cred.response.signature),
+          userHandle:cred.response.userHandle?_b2u(cred.response.userHandle):null}};
+      return _porta('/accedi/verifica',{id_sfida:idSfida,risposta:risposta,dispositivo:dispositivo()});
+    });
+  }).then(function(v){
+    if(!v.d.token) throw erroreUmano('Face ID non accettato'+(v.d.errore?' ('+v.d.errore+')':'')+': riprova o entra col codice.');
+    return v.d.token;
+  });
+}
+function lavoroRegistrazione(codice){
+  return _porta('/registra/opzioni',{},codice).then(function(r){
+    if(!r.ok||!r.d.opzioni) throw new Error(r.d.errore||('HTTP '+r.stato));
+    var op=r.d.opzioni, idSfida=r.d.id_sfida;
+    op.challenge=_u2b(op.challenge);
+    op.user.id=_u2b(op.user.id);
+    (op.excludeCredentials||[]).forEach(function(c){c.id=_u2b(c.id);});
+    return navigator.credentials.create({publicKey:op}).then(function(cred){
+      var risposta={id:cred.id,rawId:_b2u(cred.rawId),type:cred.type,
+        clientExtensionResults:cred.getClientExtensionResults?cred.getClientExtensionResults():{},
+        response:{attestationObject:_b2u(cred.response.attestationObject),
+          clientDataJSON:_b2u(cred.response.clientDataJSON),
+          transports:cred.response.getTransports?cred.response.getTransports():[]}};
+      return _porta('/registra/verifica',{id_sfida:idSfida,risposta:risposta,dispositivo:dispositivo()},codice);
+    });
+  }).then(function(v){
+    if(!v.d.token) throw new Error(v.d.errore||'verifica fallita');
+    return v.d.token;
+  });
+}
+function entraConBio(){
+  if(BIO_IN_CORSO) return BIO_IN_CORSO;   // due tocchi = una richiesta sola
+  var err=document.getElementById('loginErr');
+  if(!bioPossibile()){err.textContent='Face ID non disponibile qui: entra col codice.';return Promise.resolve(false);}
+  err.textContent='';
+  BIO_IN_CORSO=sessione.esegui(lavoroAccessoBio,revocaSeToken).then(function(token){
+    cambiaSessione(token);
+    try{localStorage.setItem('dos_bio_attiva','1');}catch(e){}
+    document.getElementById('login').classList.remove('si'); avvia();
+    return true;
+  }).catch(function(e){
+    err.textContent=e.umano?e.message:(e&&e.name==='NotAllowedError'
+      ?'Face ID annullato: riprova o entra col codice.'
+      :'Face ID non riuscito ('+(e&&e.message)+'): entra col codice.');
+    return false;
+  }).finally(function(){BIO_IN_CORSO=null;});
+  return BIO_IN_CORSO;
+}
+/* Attivazione: porta la concede SOLO col codice (una sessione prende 401),
+   quindi si propone subito dopo un ingresso col codice, se su questo
+   dispositivo Face ID non e' gia' attivo. Come nella v1. */
+function offriBio(codice){
+  var attiva=null,chiesta=null; try{attiva=localStorage.getItem('dos_bio_attiva');chiesta=localStorage.getItem('dos_bio_chiesta');}catch(e){}
+  /* review giro 1, punto 5: come la v1, chiesta una volta (anche se rifiutata)
+     non si ripropone; «Esci» azzera la memoria e la riporta alla prossima volta */
+  if(attiva||chiesta||!bioPossibile()||!navigator.credentials.create) return;
+  sessione.dopo(1200,function(){
+    try{localStorage.setItem('dos_bio_chiesta','1');}catch(e){}
+    if(!confirm('Vuoi attivare Face ID su questo dispositivo, per entrare senza codice?')) return;
+    attivaBio(codice).then(function(){alert('Fatto: dal prossimo accesso basta Face ID.');})
+      .catch(function(e){
+        if(e&&e.name==='InvalidStateError'){try{localStorage.setItem('dos_bio_attiva','1');}catch(x){}
+          alert('Questo dispositivo ha già Face ID registrato: la prossima volta usa «Entra con Face ID».');return;}
+        alert('Attivazione non riuscita: '+(e&&e.message)+'. Puoi continuare col codice.');
+      });
+  });
+}
+/* «Esci» (review giro 1, punto 5; v1 index-v1-superata.html 840-846): revoca
+   la sessione di QUESTO dispositivo su porta /esci, poi pulisce le chiavi.
+   Se porta non c'e' (collaudo) o non risponde, si esce lo stesso in locale. */
+function esci(){
+  /* disegno S: UNA uscita in volo; si chiude subito in locale SOLO il token che
+     si sta chiudendo; la revoca su porta va in coda e, finendo, non tocca piu'
+     niente — cosi' un accesso nuovo fatto nel frattempo resta intatto */
+  var t=leggiToken();
+  if(!t){ mostraIngresso('Sei uscito da questo dispositivo.'); return Promise.resolve(); }   /* gia' fuori: nessuna seconda revoca */
+  /* S2: l'uscita alza la generazione: ogni completamento pendente (anche una
+     registrazione Face ID in volo) viene scartato, e un token che arrivasse
+     dopo viene revocato dal cancello */
+  togliChiavi(t); nuovaGenerazione();
+  try{localStorage.removeItem('dos_bio_chiesta');}catch(e){}
+  mostraIngresso('Sei uscito da questo dispositivo.');
+  /* la revoca parte nel cancello e NON si aspetta: non applica nessuno stato,
+     e un accesso nuovo fatto nel frattempo (generazione nuova) la scarterebbe */
+  revoca(t);
+  return Promise.resolve();
+}
+/* le ALTRE schede (e le altre pagine) cambiano le chiavi: ci si allinea */
+window.addEventListener('storage',function(e){
+  if(e&&e.key&&e.key!=='app_token'&&e.key!=='dos_token') return;
+  riallinea();
+});
+function attivaBio(codice){
+  return sessione.esegui(function(){return lavoroRegistrazione(codice);},revocaSeToken).then(function(token){
+    salvaAccesso(token);
+    try{localStorage.setItem('dos_bio_attiva','1');}catch(e){}
+    /* il caricamento partito col codice e' superato (generazione nuova): si
+       ricarica con la sessione nuova, o la pagina resterebbe senza dati */
+    if(!document.getElementById('login').classList.contains('si')) avvia();
+    return true;
+  });
+}
+/* 31/10 (review giro 1, punto 3): UN solo «oggi», quello del server
+   (salute_pasti_giorno): ora di Roma, e prima delle 04:00 vale ancora il
+   giorno prima (la cena delle 00:30 appartiene alla giornata che si chiude). */
+/* l'orologio della pagina: le prove lo sostituiscono per provare le ore notturne */
+function adesso(){return new Date();}
+/* il giorno di CALENDARIO a Roma (senza il taglio delle 04:00 di giornoSalute) */
+function oggiRoma(d){return (d||adesso()).toLocaleString('sv-SE',{timeZone:'Europe/Rome'}).slice(0,10);}
+function giornoSalute(d){
+  d=d||new Date();
+  var t=d.toLocaleString('sv-SE',{timeZone:'Europe/Rome',hour12:false});
+  var giorno=t.slice(0,10), ora=Number(t.slice(11,13));
+  if(ora<4){var x=new Date(giorno+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()-1); giorno=x.toISOString().slice(0,10);}
+  return giorno;
 }
 function fmt(n,d){return n==null?'—':Number(n).toFixed(d==null?1:d).replace('.',',');}
 function fmtInt(n){return n==null?'—':Math.round(Number(n)).toLocaleString('it-IT');}
@@ -550,11 +868,14 @@ function vai(id){
   if(!TABS.some(function(t){return t.id===id;})) return;
   if(typeof VISTA_ALFRED!=='undefined'&&VISTA_ALFRED) chiudiAlfred();
   var cambio=TAB_ATTIVA!==null&&TAB_ATTIVA!==id;
+  if(cambio&&typeof chiudiRisposta==='function') chiudiRisposta();
   TAB_ATTIVA=id; location.hash=id; montaTabs();
   document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('on',p.dataset.pane===id);});
   var t=TABS.find(function(x){return x.id===id;});
   document.getElementById('alfredTesto').placeholder=t.hintBarra;
   document.getElementById('mobTitolo').textContent=id==='oggi'?'Salute':t.label;
+  /* 31/10: la testata del Mac diceva «Salute» anche dentro Outfit */
+  var mod=document.getElementById('modTitolo'); if(mod) mod.textContent=(typeof AMBITO!=='undefined'&&AMBITO==='outfit')?'Outfit':'Salute';
   document.getElementById('statoriga').classList.toggle('si',id==='obiettivi'&&!!(DATI.statoObiettivi||(DATI.obiettivi&&DATI.obiettivi.nota_dieta)));
   document.getElementById('diario30').classList.toggle('si',id==='obiettivi');
   RENDER[id]&&RENDER[id]();
@@ -609,14 +930,34 @@ function scheda(col,row,html,classi){
 REGISTRO.oggi={
   verdetto:function(D){
     var s=D.semaforo||{}, f=(D.dati182||[]), ult=f[f.length-1]||{};
+    /* 31/10 (review giro 1, punto 2): /api/semaforo manda {semaforo:{livello,
+       raccomandazione,...}, ritmo:{esito,ma7_oggi,delta_14g,...}} — la pagina
+       leggeva colore/titolo/score/spiegazione, che il contratto non ha mai
+       avuto: per questo «Ritmo peso» restava senza esito e senza spiegazione.
+       I vecchi nomi restano come ripiego. */
+    var sem=s.semaforo||s, rit=s.ritmo||{};
+    /* disegno D del capo (giro 3): il pallino del RITMO viene SOLO da
+       ritmo.esito (valori veri di salute_revisione_ritmo), separato dal
+       semaforo giornaliero: «troppo veloce» non diventa verde perche' il
+       semaforo del giorno lo e'. plateau = il «lento» del disegno. */
+    var ESITI={in_linea:'in linea',raggiunto:'obiettivo raggiunto',troppo_veloce:'troppo veloce',in_salita:'in salita',plateau:'fermo (plateau)',dati_insufficienti:'dati insufficienti'};
+    var COLORE_ESITO={in_linea:'var(--accento)',raggiunto:'var(--accento)',troppo_veloce:'var(--attenzione)',in_salita:'var(--attenzione)',plateau:'var(--testo4)',dati_insufficienti:'var(--testo4)'};
     var serie14=f.slice(-14);
-    var colore=s.colore==='verde'?'var(--accento)':(s.colore==='rosso'?'var(--attenzione)':'var(--attenzione)');
+    var colore=s.colore==='verde'?'var(--accento)':(s.colore==='rosso'?'var(--attenzione)':(COLORE_ESITO[rit.esito]||'var(--testo4)'));
     var labels=serie14.map(function(r){return dataIT(r.date);});
     var pesi=serie14.map(function(r){return r.weight_kg;});
     var medie=serie14.map(function(r){return r.peso_ma7;});
-    var read=ult.date?(dataIT(ult.date)+' · '+fmt(ult.weight_kg,1)+' kg'):'—';
+    /* 31/10: la riga di OGGI spesso non ha ancora la pesata (mattina, o giorno
+       senza bilancia): si mostra l'ultima pesata vera con la SUA data, non «—» */
+    var ultPeso=null; for(var ip=f.length-1;ip>=0;ip--){ if(f[ip]&&f[ip].weight_kg!=null){ultPeso=f[ip];break;} }
+    var read=ultPeso?(dataIT(ultPeso.date)+' · '+fmt(ultPeso.weight_kg,1)+' kg'):(ult.date?(dataIT(ult.date)+' · — kg'):'—');
     var testo=s.titolo||s.verdetto||'Ritmo peso';
-    var perche=s.spiegazione||s.motivo||(ult.delta_peso_ma7_su_7gg!=null?('Variazione media: <span class="mono" style="font-weight:500;color:var(--testo2)">'+fmt(ult.delta_peso_ma7_su_7gg,2)+' kg</span> in 7 giorni.'):'la spiegazione arriva dal semaforo, che ora tace');
+    var esitoRitmo=rit.esito?(ESITI[rit.esito]||String(rit.esito).replace(/_/g,' ')):null;
+    var spiegaRitmo=rit.delta_14g!=null?('Media 7gg <span class="mono" style="font-weight:500;color:var(--testo2)">'+fmt(rit.ma7_oggi,1)+' kg</span>, <span class="mono" style="font-weight:500;color:var(--testo2)">'+fmt(rit.delta_14g,2)+' kg</span> in 14 giorni'+
+      (rit.prossima_tappa!=null?' · prossima tappa '+fmt(rit.prossima_tappa,0)+' kg':'')+'.'+
+      (rit.peso_non_interpretabile&&rit.ritenzione_nota?' <span style="color:var(--testo4)">'+esc(rit.ritenzione_nota)+'</span>':'')):
+      (rit.nota?esc(rit.nota):null);   /* dati_insufficienti: la nota del server, anche senza numeri */
+    var perche=s.spiegazione||s.motivo||spiegaRitmo||(ult.delta_peso_ma7_su_7gg!=null?('Variazione media: <span class="mono" style="font-weight:500;color:var(--testo2)">'+fmt(ult.delta_peso_ma7_su_7gg,2)+' kg</span> in 7 giorni.'):'la spiegazione arriva dal semaforo, che ora tace');
     var el=scheda('1/3','1','',null); el.setAttribute('data-chart-card','');
     el.style.flexDirection='row'; el.style.alignItems='center'; el.style.gap='22px'; el.style.padding='10px 16px';
     el.innerHTML=
@@ -625,22 +966,57 @@ REGISTRO.oggi={
         '<span style="color:var(--testo1);font:500 19px var(--font-ui)">'+esc(testo)+'</span></div>'+
         '<div style="color:var(--testo3);font:400 12.5px/1.5 var(--font-ui);max-width:44ch">'+perche+'</div></div>'+
       '<div style="margin-left:auto;display:flex;align-items:flex-end;gap:12px">'+
-        '<div style="text-align:right"><div class="etk">SCORE</div><div style="color:var(--testo1);font:500 28px var(--font-mono);line-height:1.1">'+(s.score!=null?s.score:'—')+'</div></div>'+
+        (s.score!=null
+          ?'<div style="text-align:right"><div class="etk">SCORE</div><div style="color:var(--testo1);font:500 28px var(--font-mono);line-height:1.1">'+s.score+'</div></div>'
+          :'<div style="text-align:right"><div class="etk">ESITO</div><div style="color:var(--testo1);font:500 15px var(--font-ui);line-height:1.3">'+esc(esitoRitmo||'non valutato')+'</div></div>')+
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">'+
-          '<div style="display:flex;align-items:center;gap:7px"><span data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand class="espandi">'+svgEspandi+'</span></div>'+
+          '<div style="display:flex;align-items:center;gap:7px"><span data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand onclick="void 0" class="espandi">'+svgEspandi+'</span></div>'+
           '<div '+chartAttrs('Peso','line','kg','pesate e media 7gg · 14 giorni',labels,pesi,'media 7gg',medie)+' style="position:relative;width:150px;height:44px;cursor:crosshair">'+cursore+svgLine(pesi,150,44,'var(--accento)',2)+'</div>'+
         '</div></div>';
     return el;
   },
   tdee:function(D){
     var t=D.tdee||{}, q=D.qualita||{};
-    var pct=q.copertura_pct!=null?Math.round(q.copertura_pct):null;
-    return scheda('3','1',
-      '<div class="testa" style="color:var(--accento)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M12 2v4M12 18v4M4.9 4.9l2.9 2.9M16.2 16.2l2.9 2.9M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></svg><span class="etk">TDEE</span></div>'+
-      '<div style="color:var(--testo1);font:500 22px var(--font-mono)">'+(t.tdee!=null?fmtInt(t.tdee):'—')+'<span style="font:400 11px var(--font-mono);color:var(--testo3)"> kcal</span></div>'+
-      '<div><span style="color:var(--testo3);font:400 10px var(--font-ui);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:2px">Affidabilità</span><span style="color:var(--testo2);font:400 11.5px/1.45 var(--font-ui);display:block">'+esc(t.affidabilita||'non dichiarata')+'</span></div>'+
-      '<div style="display:flex;align-items:center;gap:8px"><span class="barra" style="flex:1"><i style="width:'+(pct==null?0:pct)+'%"></i></span><span style="color:var(--testo2);font:500 11px var(--font-mono)">'+(pct==null?'—':pct+'%')+'</span></div>'+
-      '<div class="nota">qualità dati · '+(pct==null?'pipeline muta: lo dico, non lo invento':'pipeline attiva')+' · si modifica dalle ipotesi di Dieta</div>');
+    /* contratti veri (review giro 1-4): /api/tdee manda tdee_stimato;
+       /api/qualita (vista v_qualita_dati, migr. 20260825091135:219) manda
+       buchi_ultimi_30gg (giorni SENZA riga) e giorni_senza_* (righe PRESENTI
+       con valore nullo), disgiunti: i mancanti veri sono la somma. */
+    var tdeeV=t.tdee_stimato!=null?t.tdee_stimato:t.tdee;
+    /* D1 (review disegno 4): la finestra si DICHIARA con le sue date, come la
+       conta il contratto: da CURRENT_DATE-30 incluso a oggi (31 date), o
+       dall'inizio dell'era se piu' recente. «Oggi» e' quello della pagina
+       (giornoSalute): attorno alla mezzanotte puo' differire di un giorno dal
+       CURRENT_DATE del server, che non manda la finestra. */
+    /* review disegno 4 giro 2: la vista non manda le date, quindi la finestra si
+       calcola sul calendario di ROMA (non su giornoSalute, che prima delle 04:00
+       dice ieri). Il fuso della sessione del DB: nessuna migrazione ne' config
+       del repo lo fissa — in produzione vale il default di Supabase (UTC, NON
+       verificato da qui); il collaudo locale e' Europe/Rome. Fra mezzanotte e
+       l'01:00/02:00 di Roma, se il server e' in UTC, la finestra del server
+       finisce un giorno prima di quella mostrata. */
+    var oggiG=oggiRoma();
+    var meno30=(function(){var d=new Date(oggiG+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-30);return d.toISOString().slice(0,10);})();
+    var inizio=q.era_inizio&&q.era_inizio>meno30?q.era_inizio:meno30;
+    var nGiorni=Math.round((new Date(oggiG+'T12:00:00Z')-new Date(inizio+'T12:00:00Z'))/86400000)+1;
+    var finestra='dal '+dataIT(inizio)+' al '+dataIT(oggiG)+' ('+nGiorni+' giorni)';
+    var b=q.buchi_ultimi_30gg, nk=q.giorni_senza_kcal_30gg, np=q.giorni_senza_peso_30gg;
+    var mancanti=(b==null||nk==null||np==null)?(Object.keys(q).length?'mancanti: non calcolabile (la fonte non manda tutti i conteggi)':''):
+      'kcal mancanti '+(b+nk)+' · peso mancante '+(b+np);
+    var ieri=(function(){var d=new Date(oggiG+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);})();
+    var pipeline=q.ultimo_giorno?('ultimo dato '+dataIT(q.ultimo_giorno)+((q.ultimo_giorno>=ieri)?'':' · pipeline ferma da allora')):'pipeline muta: lo dico, non lo invento';
+    var riga=function(testo,stile){return '<div title="'+esc(testo)+'" style="'+stile+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;flex:none">'+esc(testo)+'</div>';};
+    /* punto 6 (review disegno 4): a 1375/1559 la riga di griglia e' alta 134px:
+       quattro righe, ognuna su una riga sola e mai compressa (flex:none), col
+       testo intero nel title. Prima l'affidabilita' su due righe e le note
+       finivano schiacciate o fuori dal bordo. */
+    var el=scheda('3','1',
+      '<div style="display:flex;align-items:baseline;gap:8px;flex:none"><span style="color:var(--testo1);font:500 22px var(--font-mono);line-height:1.2">'+(tdeeV!=null?fmtInt(tdeeV):'—')+'</span><span style="font:400 11px var(--font-mono);color:var(--testo3)">kcal</span><span class="etk" style="margin-left:auto;color:var(--accento)">TDEE</span></div>'+
+      riga('Affidabilità '+(t.affidabilita||'non dichiarata'),'color:var(--testo2);font:400 11.5px var(--font-ui)')+
+      riga(finestra+' · '+pipeline,'color:var(--testo3);font:400 10.5px var(--font-ui)')+
+      (q.copertura_pct!=null?riga('copertura '+Math.round(q.copertura_pct)+'% (dalla fonte)','color:var(--testo2);font:500 10.5px var(--font-mono)')
+        :mancanti?riga(mancanti,'color:var(--testo2);font:500 10.5px var(--font-mono)'):''));
+    el.style.gap='5px';
+    return el;
   },
   tiles:function(D){
     var f=D.dati182||[], s14=f.slice(-14), ult=s14[s14.length-1]||{};
@@ -651,16 +1027,22 @@ REGISTRO.oggi={
       {label:'Peso · media 7gg',unit:'kg',serie:s14.map(function(r){return r.peso_ma7;}),val:ult.peso_ma7!=null?fmt(ult.peso_ma7,1)+' kg':'—',delta:ult.delta_peso_ma7_su_7gg!=null?fmt(ult.delta_peso_ma7_su_7gg,2)+' kg / 7gg':'servono pesate regolari'},
       {label:'Sonno · 7gg',unit:'ore',serie:s14.map(function(r){return r.sleep_duration_hours;}),val:ult.sonno_ma7!=null?fmt(ult.sonno_ma7,1)+' h':(ult.sleep_duration_hours!=null?fmt(ult.sleep_duration_hours,1)+' h':'—'),delta:'media sui 7 giorni'},
       {label:'Recovery · 7gg',unit:'%',serie:s14.map(function(r){return r.whoop_recovery_pct;}),val:ult.whoop_recovery_pct!=null?Math.round(ult.whoop_recovery_pct)+'%':'—',delta:'ultimo dato Whoop'},
-      {label:'Passi · oggi',unit:'passi',serie:s14.map(function(r){return r.steps;}),val:ult.steps!=null?fmtInt(ult.steps):'—',delta:ult.steps!=null?'':'la fonte passi tace'}
+      {label:'Passi · oggi',unit:'passi',serie:s14.map(function(r){return r.steps;}),val:ult.steps!=null?fmtInt(ult.steps):'—',delta:ult.steps!=null?'':'nessun dato passi oggi',muta:'nessun dato passi negli ultimi 14 giorni: la fonte non sta mandando niente'}
     ];
     defs.forEach(function(t){
       var vivi=t.serie.filter(function(x){return x!=null;});
-      var read=vivi.length?dataIT(ult.date)+' · '+fmt(vivi[vivi.length-1],1):'—';
+      /* 31/10: la lettura metteva la data di OGGI accanto all'ultimo valore
+         (anche se era di ieri). Ora ogni valore porta la sua data; una fonte
+         muta su tutti i 14 giorni lo dichiara in chiaro, non «serie vuota». */
+      var iu=-1; for(var k=t.serie.length-1;k>=0;k--){ if(t.serie[k]!=null){iu=k;break;} }
+      var read=iu>=0?dataIT(s14[iu].date)+' · '+fmt(t.serie[iu],1):'—';
+      if(!vivi.length&&t.muta){ t.delta=t.muta; }
+      else if(t.val==='—'&&iu>=0){ t.val=t.unit==='passi'?fmtInt(t.serie[iu]):fmt(t.serie[iu],1); t.delta='ultimo dato del '+dataIT(s14[iu].date); }
       var d=document.createElement('div'); d.className='card'; d.setAttribute('data-chart-card','');
       d.style.padding='10px 12px';
-      d.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between"><span style="color:var(--testo3);font:400 11px var(--font-ui)">'+esc(t.label)+'</span><span data-chart-expand class="espandi" style="width:13px">'+svgEspandi+'</span></div>'+
+      d.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between"><span style="color:var(--testo3);font:400 11px var(--font-ui)">'+esc(t.label)+'</span><span data-chart-expand onclick="void 0" class="espandi" style="width:13px">'+svgEspandi+'</span></div>'+
         '<div style="display:flex;align-items:baseline;gap:7px;margin-top:4px"><span style="color:var(--testo1);font:500 20px var(--font-mono)">'+esc(t.val)+'</span><span data-chart-read data-chart-default="'+esc(read)+'" style="margin-left:auto;color:var(--testo4);font:400 9.5px var(--font-mono);text-align:right">'+esc(read)+'</span></div>'+
-        '<div '+chartAttrs(t.label,'line',t.unit,'ultimi 14 giorni',labels,t.serie)+' style="position:relative;height:22px;margin-top:4px;cursor:crosshair">'+cursore+(vivi.length>=2?svgLine(t.serie,118,22,'var(--accento)',2.2):muto('serie vuota'))+'</div>'+
+        '<div '+chartAttrs(t.label,'line',t.unit,'ultimi 14 giorni',labels,t.serie)+' style="position:relative;height:22px;margin-top:4px;cursor:crosshair">'+cursore+(vivi.length>=2?svgLine(t.serie,118,22,'var(--accento)',2.2):'')+'</div>'+
         '<div style="color:var(--testo3);font:400 10.5px var(--font-ui);margin-top:4px">'+esc(t.delta)+'</div>';
       wrap.appendChild(d);
     });
@@ -678,13 +1060,46 @@ REGISTRO.oggi={
        contatori (la stessa alternativa puo' mancare in entrambi, review-8) */
     var vKcal=voceDa('kcal'), vProt=voceDa('proteine');
     var ndK=(vKcal&&vKcal.nd)||0, ndP=(vProt&&vProt.nd)||0;
-    var ndTesti=[]; if(ndK)ndTesti.push('kcal: '+ndK+' ND'); if(ndP)ndTesti.push('proteine: '+ndP+' ND');
+    /* disegno D2 (giro 4): contratto /api/obiettivi per nutriente {chi,
+       piano_quantificabile, nd, nota_target}. «Piano incompleto» (il piano non
+       si quantifica) e «target dal contesto» sono cose diverse da un «target
+       parziale»; le note si mostrano per ENTRAMBI i nutrienti. */
+    var noteTarget=[];
+    [['kcal',vKcal],['proteine',vProt]].forEach(function(x){
+      var v=x[1]; if(!v) return;
+      /* review disegno 4, punto 5: la FONTE si dichiara per entrambi i
+         nutrienti, anche col piano assente (voci del contesto senza «chi») */
+      var fonte=v.chi==='dieta'?'dal piano':
+        (v.chi==='contesto'||v.piano_quantificabile===false)?(v.target!=null?'target dal contesto':'nessun target (piano incompleto)'):
+        (v.target!=null?'target dal contesto (nessun piano caricato)':'nessun target (nessun piano caricato)');
+      noteTarget.push({t:x[0]+': '+fonte+(v.nota_target?' — '+v.nota_target:''),dieta:v.chi==='dieta'});
+    });
+    var ndTesti=[]; if(ndK&&vKcal.chi!=='contesto'&&vKcal.piano_quantificabile!==false)ndTesti.push('kcal: '+ndK+' ND'); if(ndP&&vProt.chi!=='contesto'&&vProt.piano_quantificabile!==false)ndTesti.push('proteine: '+ndP+' ND');
     /* il GUASTO della fonte dieta arriva anche qui, non solo alla riga Obiettivi */
     var guastoDieta=(D.obiettivi&&D.obiettivi.nota_dieta)||
-      (vKcal&&/non leggibile|da verificare/i.test(vKcal.nota_target||'')?vKcal.nota_target:null);
+      /* solo il GUASTO della fonte: «da verificare» ora sta nelle note del target (D2) */
+      (vKcal&&/non leggibile/i.test(vKcal.nota_target||'')?vKcal.nota_target:null);
+    var dataOggi=giornoSalute();
+    /* la riga giornaliera vale solo se e' DI OGGI (review giro 1, punto 3) */
+    if(ult.date!==dataOggi) ult={};
     var oggi=ult.calories_in!=null?Number(ult.calories_in):null;
-    var pct=(oggi!=null&&target)?Math.min(100,Math.round(oggi/target*100)):0;
     var pr=ult.protein_g!=null?Math.round(ult.protein_g):null;
+    /* 31/10: calories_in di oggi si riempie col riepilogo del giorno; finche'
+       non c'e', la scheda mostrava «—» anche con i pasti gia' registrati ad
+       Ada. Ripiego DICHIARATO sui pasti di oggi (/api/pasti, residuo). */
+    var daPasti=false;
+    var rs=(D.pastiOggi&&D.pastiOggi.residuo)||null;
+    if(oggi==null&&rs&&rs.data===dataOggi&&(rs.pasti_fatti||[]).length&&Number(rs.assunte)>0){
+      oggi=Number(rs.assunte); if(pr==null&&rs.proteine_g!=null) pr=Math.round(Number(rs.proteine_g)); daPasti=true;
+    }
+    /* nessun pasto registrato oggi, e lo SAPPIAMO (la rotta ha risposto per
+       oggi): si dice 0, non «—». Se la rotta non ha risposto il trattino resta. */
+    /* zero SOLO se la risposta e' completa e dice «nessun pasto»: una risposta
+       monca o un errore restano «—» (review giro 1, punto 9) */
+    var nessunPasto=oggi==null&&!!rs&&rs.data===dataOggi&&Array.isArray(D.pastiOggi.pasti)&&!D.pastiOggi.pasti.length&&!(rs.pasti_fatti||[]).length;
+    if(nessunPasto){oggi=0;pr=0;}
+    var carb=ult.carbs_g!=null?Math.round(ult.carbs_g):(nessunPasto?0:null), grassi=ult.fat_g!=null?Math.round(ult.fat_g):(nessunPasto?0:null);
+    var pct=(oggi!=null&&target)?Math.min(100,Math.round(oggi/target*100)):0;
     var prT=targetDa('proteine');
     return scheda('1/3','3',
       '<div class="testa"><span class="tit">Kcal di oggi vs target</span><span style="color:var(--testo2);font:500 14px var(--font-mono)">'+(oggi!=null?fmtInt(oggi):'—')+' / '+(target?fmtInt(target):'—')+'</span></div>'+
@@ -692,9 +1107,13 @@ REGISTRO.oggi={
         '<div style="position:absolute;left:0;top:0;bottom:0;width:'+pct+'%;background:var(--accento);box-shadow:0 0 14px rgba(var(--accento-rgb),.5)"></div>'+
         (target?'<div style="position:absolute;left:95%;top:-3px;bottom:-3px;width:1.5px;background:rgba(var(--luce-rgb),.7)"></div><div style="position:absolute;left:90%;top:0;bottom:0;width:10%;background:rgba(var(--luce-rgb),.10)"></div>':'')+'</div>'+
       '<div style="display:flex;justify-content:space-between;color:var(--testo3);font:400 11px var(--font-ui)">'+
-        '<span>proteine '+(pr!=null?pr:'—')+(prT?' / '+prT:'')+' g · carbo '+(ult.carbs_g!=null?Math.round(ult.carbs_g):'—')+' g · grassi '+(ult.fat_g!=null?Math.round(ult.fat_g):'—')+' g</span>'+
+        '<span>proteine '+(pr!=null?pr:'—')+(prT?' / '+prT:'')+' g · carbo '+(carb!=null?carb:'—')+' g · grassi '+(grassi!=null?grassi:'—')+' g</span>'+
         '<span class="mono">finestra ±5%</span></div>'+
+      (nessunPasto?'<div class="nota">nessun pasto registrato oggi ('+dataIT(dataOggi)+')</div>':'')+
+      (D.pastiErrore&&oggi==null?'<div class="nota" style="color:var(--attenzione)">pasti di oggi non leggibili ora: il dato resta «—»</div>':'')+
+      (daPasti?'<div class="nota">dai pasti registrati oggi ('+(rs.pasti_fatti||[]).length+'): il riepilogo completo del giorno arriva a fine giornata</div>':'')+
       (ndTesti.length?'<div class="nota" style="color:var(--attenzione)">target PARZIALE, dati mancanti nel piano ('+esc(ndTesti.join(' · '))+')</div>':'')+
+      noteTarget.map(function(n){return '<div class="nota"'+(n.dieta?'':' style="color:var(--attenzione)"')+'>'+esc(n.t)+'</div>';}).join('')+
       (guastoDieta?'<div class="nota" style="color:var(--attenzione)">'+esc(guastoDieta)+'</div>':'')+
       (target||guastoDieta?'':muto('il target arriva dalla DIETA caricata: passa il piano ad Ada e comparira qui da solo')));
   },
@@ -732,7 +1151,7 @@ REGISTRO.oggi={
     var read=rhr!=null?dataIT(ult.date)+' · '+rhr+' bpm':'—';
     var el=scheda('3','4','',null); el.setAttribute('data-chart-card','');
     el.innerHTML='<div class="testa" style="color:var(--accento)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>'+
-      '<span style="display:flex;align-items:center;gap:8px"><span data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand class="espandi">'+svgEspandi+'</span></span></div>'+
+      '<span style="display:flex;align-items:center;gap:8px"><span data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand onclick="void 0" class="espandi">'+svgEspandi+'</span></span></div>'+
       '<div style="display:flex;gap:20px;margin-top:8px">'+
         '<div><div style="color:var(--testo3);font:400 10.5px var(--font-ui)">RHR</div><div style="color:var(--testo1);font:500 19px var(--font-mono)">'+(rhr!=null?rhr:'—')+'<span style="font:400 11px var(--font-mono);color:var(--testo3)"> bpm</span></div></div>'+
         '<div style="width:1px;background:rgba(var(--luce-rgb),.1)"></div>'+
@@ -757,7 +1176,7 @@ REGISTRO.oggi={
     var ultimaK=chiavi[chiavi.length-1];
     var readDef=ultimaK?('sett. '+numSettimana(ultimaK)+' · '+Math.round((settimane[ultimaK].peso/Math.max(1,settimane[ultimaK].tot))*100)+'% dati'):'—';
     var h='<div class="testa"><div style="display:flex;align-items:center;gap:8px"><span class="tit">Costanza · 26 settimane</span></div>'+
-      '<span style="display:flex;align-items:center;gap:8px"><span data-chart-read data-chart-default="'+esc(readDef)+'" class="lettura">'+esc(readDef)+'</span><span data-chart-expand class="espandi">'+svgEspandi+'</span></span></div>';
+      '<span style="display:flex;align-items:center;gap:8px"><span data-chart-read data-chart-default="'+esc(readDef)+'" class="lettura">'+esc(readDef)+'</span><span data-chart-expand onclick="void 0" class="espandi">'+svgEspandi+'</span></span></div>';
     if(!chiavi.length){el.innerHTML=h+muto();return el;}
     righe.forEach(function(rr){
       var labels=chiavi.map(function(k){return 'sett. '+numSettimana(k);});
@@ -777,6 +1196,8 @@ REGISTRO.oggi={
         '<span style="flex:1;border:1px solid rgba(var(--luce-rgb),.10);border-radius:10px;padding:6px 8px"><span class="etk" style="font-size:9px;display:block">SUL FUOCO</span><span style="color:var(--testo1);font:500 15px var(--font-mono)">'+(c.fuoco_giorni!=null?c.fuoco_giorni+' / 7':'—')+'</span></span></div>'+
       '<button class="bott2" onclick="apriCheck()">Apri il check</button>');
   },
+  /* il TIPO resta `cheto` (e' la chiave in dash_salute_v2, un dato), ma a
+     schermo si chiama Low carb: Diego non fa piu' la chetogenica (31/10) */
   cheto:function(D){
     var a=D.aderenza7||{}; var cal=a.calendario||[];
     var tacche='';
@@ -790,8 +1211,13 @@ REGISTRO.oggi={
     }
     var a28=D.aderenza28||{};
     return scheda('2','5',
-      '<div class="testa" style="color:var(--accento)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M20 6 9 17l-5-5"/></svg><span class="etk">PIANO CHETO</span></div>'+
-      '<div style="color:var(--testo1);font:500 19px var(--font-mono);margin-top:7px">'+(a['in']!=null?('IN '+a['in']+'/'+(a.giorni_finestra||7)):'—')+'</div>'+
+      '<div class="testa" style="color:var(--accento)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M20 6 9 17l-5-5"/></svg><span class="etk">Low carb</span></div>'+
+      /* 31/10: «IN 0/7» con zero valutazioni sembrava un fallimento: era solo ND */
+      (D.aderenza7Errore
+        ?'<div style="color:var(--attenzione);font:400 13px var(--font-ui);margin-top:7px">aderenza non leggibile ora: il servizio ha risposto con un errore</div>'
+        :(a['in']||0)+(a.out||0)===0
+        ?'<div style="color:var(--testo3);font:400 13px var(--font-ui);margin-top:7px">nessuna valutazione negli ultimi 7 giorni'+(a.nd?' ('+a.nd+' ND)':'')+'</div>'
+        :'<div style="color:var(--testo1);font:500 19px var(--font-mono);margin-top:7px">'+(a['in']!=null?('IN '+a['in']+'/'+(a.giorni_finestra||7)):'—')+'</div>')+
       '<div style="display:flex;gap:3px;margin-top:6px">'+tacche+'</div>'+
       '<div style="color:var(--testo3);font:400 11.5px var(--font-ui);margin-top:5px"><span style="color:var(--accento);font:500 11.5px var(--font-mono)">'+(a.serie_in_corrente!=null?a.serie_in_corrente:'—')+'</span> giorni di fila'+(a.nd!=null?' · '+a.nd+' ND':'')+(a.da_rivalutare?' · '+a.da_rivalutare+' da rivalutare':'')+'</div>'+
       '<div class="nota" style="font-size:10px">28 giorni: '+(a28['in']!=null?(a28['in']+' IN · '+a28.out+' OUT · '+a28.nd+' ND'):'—')+'</div>');
@@ -819,7 +1245,10 @@ var SEDI_CIRC=['collo','torace','braccio','vita','cintura','fianchi','girosedere
 var SEDI_PLICHE=['addome','petto','bicipite','tricipite','sottoscapolare','gamba'];
 REGISTRO.corpo={
   peso:function(D){
-    var f=(D.dati182||[]).slice(-PERIODO_PESO);
+    /* review disegno 4, punto 7: «30gg» sono 30 GIORNI di calendario, non le
+       ultime 30 righe (con dei buchi le righe coprono piu' giorni) */
+    var dal=(function(){var d=new Date(giornoSalute()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-PERIODO_PESO+1);return d.toISOString().slice(0,10);})();
+    var f=(D.dati182||[]).filter(function(r){return String(r.date||'')>=dal;});
     var labels=f.map(function(r){return dataIT(r.date);});
     var pesi=f.map(function(r){return r.weight_kg;});
     var medie=f.map(function(r){return r.peso_ma7;});
@@ -828,7 +1257,7 @@ REGISTRO.corpo={
     var chips=[30,90,182].map(function(g){return '<button class="chip'+(g===PERIODO_PESO?' on':'')+' mono" style="padding:4px 9px;font-size:10.5px" onclick="PERIODO_PESO='+g+';RENDER.corpo()">'+g+'gg</button>';}).join('');
     var el=scheda('1/3','1','',null); el.setAttribute('data-chart-card',''); el.style.gap='6px';
     el.innerHTML='<div style="display:flex;align-items:center;gap:10px"><span class="tit">Peso</span><span style="display:flex;gap:5px">'+chips+'</span>'+
-      '<span style="margin-left:auto;display:flex;align-items:center;gap:9px"><span data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand class="espandi">'+svgEspandi+'</span></span></div>'+
+      '<span style="margin-left:auto;display:flex;align-items:center;gap:9px"><span data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand onclick="void 0" class="espandi">'+svgEspandi+'</span></span></div>'+
       '<div '+chartAttrs('Peso','line','kg','pesate e media 7gg · '+PERIODO_PESO+' giorni',labels,pesi,'media 7gg',medie)+' style="position:relative;flex:1;min-height:60px;cursor:crosshair">'+cursore+
         '<svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style="display:block;position:absolute;inset:0">'+lineaVB(pesi,'rgba(var(--accento-rgb),.45)',1.6)+lineaVB(medie,'var(--testo1)',2)+'</svg></div>'+
       '<div class="nota">linea chiara: media 7gg · lime: pesate singole — passa col dito o col mouse per la lettura fissa</div>';
@@ -850,9 +1279,9 @@ REGISTRO.corpo={
     var h='<div class="testa"><span class="tit">Ultima presa</span><span class="etk">MISURE '+(voci[0]&&voci[0].data?dataIT(voci[0].data).toUpperCase():'—')+'</span></div>'+
       '<div style="display:flex;gap:16px">'+
         '<div><div style="color:var(--testo3);font:400 10.5px var(--font-ui)">Peso'+(u.date?' · '+esc(dataIT(u.date)):'')+'</div><div style="color:var(--testo1);font:500 20px var(--font-mono)">'+fmt(u.weight_kg,1)+'</div></div>'+
-        '<div><div style="color:var(--testo3);font:400 10.5px var(--font-ui)">Body fat'+(u.date?' · '+esc(dataIT(u.date)):'')+'</div><div style="color:var(--testo1);font:500 20px var(--font-mono)">'+(u.body_fat_pct!=null?fmt(u.body_fat_pct,1)+'%':'—')+'</div></div></div>'+
+        '<div><div style="color:var(--testo3);font:400 10.5px var(--font-ui)">Body fat'+(u.date?' · '+esc(dataIT(u.date)):'')+'</div><div style="color:var(--testo1);font:500 20px var(--font-mono)">'+(u.body_fat_pct!=null?fmt(u.body_fat_pct,1)+'%':'<span style="color:var(--testo4);font:400 11px var(--font-ui)">non misurato</span>')+'</div></div></div>'+
       '<div style="display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:0">';
-    if(!voci.length) h+=muto('nessuna presa nel trend (entrano solo le misure del giovedì)');
+    if(!voci.length) h+=muto('nessuna presa nel trend (entrano solo le misure del sabato)');
     else voci.slice(0,6).forEach(function(p){h+='<div class="riga"><span class="k">'+esc(p.nome)+' · '+esc(dataIT(p.data||''))+'</span><span style="color:var(--testo2);font:400 11px var(--font-mono)">'+fmt(p.val,1)+' cm</span></div>';});
     return scheda('3','1',h+'</div>');
   },
@@ -887,9 +1316,9 @@ REGISTRO.corpo={
     var uv=tutte.filter(function(t){return t.val!=null;});
     var read=uv.length?uv[0].sede+' · '+fmt(uv[0].val,1)+' cm':'—';
     el.innerHTML='<div style="display:flex;align-items:center;gap:9px"><span class="tit">Circonferenze</span>'+
-      '<span style="margin-left:auto" data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand class="espandi">'+svgEspandi+'</span></div>'+
-      '<div '+chartAttrs('Circonferenze','bars','cm','presa del giovedì, a digiuno',labels,vals)+' style="display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;overflow-y:auto;position:relative">'+righe+'</div>'+
-      '<div class="nota">Barra dal punto zero (media 4 settimane precedenti): verde se scende, ambra se sale. Presa del giovedì, a digiuno.</div>';
+      '<span style="margin-left:auto" data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand onclick="void 0" class="espandi">'+svgEspandi+'</span></div>'+
+      '<div '+chartAttrs('Circonferenze','bars','cm','presa del sabato, a digiuno',labels,vals)+' style="display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;overflow-y:auto;position:relative">'+righe+'</div>'+
+      '<div class="nota">Barra dal punto zero (media 4 settimane precedenti): verde se scende, ambra se sale. Presa del sabato, a digiuno.</div>';
     return el;
   },
   pliche:function(D){
@@ -934,7 +1363,7 @@ REGISTRO.corpo={
     var conflittoPresa=!!(corr&&corr.conflitto);
     var read=corr&&corr.data?dataIT(corr.data)+' · presa'+(conflittoPresa?' · CONFLITTO':''):'—';
     el.innerHTML='<div style="display:flex;align-items:center;gap:9px"><span class="tit">Pliche</span>'+
-      '<span style="margin-left:auto" data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand class="espandi">'+svgEspandi+'</span></div>'+
+      '<span style="margin-left:auto" data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand onclick="void 0" class="espandi">'+svgEspandi+'</span></div>'+
       '<div '+chartAttrs('Pliche','bars','mm','presa corrente vs precedente',labels,vals)+' style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow-y:auto;position:relative">'+righe+'</div>'+
       '<div class="nota">Barra dal punto zero'+(prev&&prev.data?' (presa del '+dataIT(prev.data)+')':'')+': verde se scende, ambra se sale. Delta in mm.'+
       (conflittoPresa?' <span style="color:var(--attenzione)">Questa presa ha valori DISCORDI per la stessa serie: mostrato il minimo, da chiarire con Ada.</span>':'')+'</div>';
@@ -953,11 +1382,13 @@ REGISTRO.corpo={
         SEDI_CIRC.map(function(s){return '<option value="circ_'+s+'">circonferenza · '+s+'</option>';}).join('')+
         SEDI_PLICHE.map(function(s){return '<option value="plica_'+s+'">plica · '+s+'</option>';}).join('')+
         '</select><input id="sedeValore" inputmode="decimal" placeholder="valore" style="background:none;border:none;outline:none;color:var(--testo1);font:400 11.5px var(--font-mono);width:64px;text-align:right"></div>'+
-      '<div style="display:flex;flex-direction:column;gap:6px;margin-top:auto">'+
+      /* 31/10: margin-top:auto spingeva i bottoni in fondo alla scheda alta due
+         righe, con un grande vuoto sotto i campi (visto dal capo a 1559) */
+      '<div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">'+
         '<button class="bott" onclick="salvaMisure(this)">Salva misura</button>'+
         '<button class="bott2" onclick="nuovoPromemoria()">Nuovo promemoria</button>'+
-        '<div id="esitoMisura" class="nota"></div>'+
-        '<div class="nota">Le prese fuori dalla finestra del giovedì restano marcate «fuori protocollo» nel dato, ma non si vedono qui.</div></div>';
+        '<div id="esitoMisura" class="nota">'+esc(ESITO_MISURA)+'</div>'+
+        '<div class="nota">Le prese fuori dalla finestra del sabato restano marcate «fuori protocollo» nel dato, ma non si vedono qui.</div></div>';
     return scheda('3','2/4',h);
   }
 };
@@ -970,8 +1401,11 @@ function lineaVB(values,stroke,sw){
     return ((i/(n-1))*100).toFixed(2)+','+((1-(x-lo)/(hi-lo))*100).toFixed(2);}).filter(Boolean).join(' ');
   return '<polyline points="'+pts+'" fill="none" stroke="'+stroke+'" stroke-width="'+sw+'" vector-effect="non-scaling-stroke"/>';
 }
+/* 31/10: gli esiti vivono qui e la scheda ridisegnata li rimostra: prima
+   caricaTutto → RENDER li cancellava un attimo dopo averli scritti */
+var ESITO_MISURA='', ESITO_RICETTE='';
 function salvaMisure(btn){
-  var out=document.getElementById('esitoMisura'); out.textContent='';
+  var out=document.getElementById('esitoMisura'); out.textContent=ESITO_MISURA='';
   var pane=btn.closest('.card'); var invii=[];
   var mappa={peso:'weight_kg',bf:'body_fat_pct',recovery:'whoop_recovery_pct',strain:'whoop_strain',sonno:'sleep_duration_hours'};
   pane.querySelectorAll('input[data-campo]').forEach(function(i){
@@ -1021,7 +1455,7 @@ function salvaMisure(btn){
          typeof corpo.errore==='string'&&corpo.errore.trim()!==''){rifiutate++;return;}
       incerte++;
     });
-    out.textContent=salvate+' salvat'+(salvate===1?'a':'e')+
+    out.textContent=ESITO_MISURA=salvate+' salvat'+(salvate===1?'a':'e')+
       (rifiutate?' · '+rifiutate+' RIFIUTATE (guardia del registro)':'')+
       (nonTentate?' · '+nonTentate+' non tentate (fermate dopo il primo problema)':'')+
       (incerte?' · '+incerte+' SENZA CONFERMA: potrebbero essere scritte, verifica prima di ripetere':'');
@@ -1074,7 +1508,11 @@ REGISTRO.obiettivi={
       else st+='background:rgba(var(--luce-rgb),.08)';
       h+='<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:0"><span style="color:var(--testo4);font:400 10px var(--font-mono)">'+nomi[i]+'</span><span style="'+st+'"></span><span style="color:'+(g.tipo==='fatta'?'var(--testo2)':'var(--testo4)')+';font:400 9.5px var(--font-ui);text-align:center">'+esc(g.nome||g.tipo||(g.da_fare?'da fare':'—'))+'</span></div>';
     }
-    return scheda('3','1',h+'</div><div class="nota" style="font-size:10px">pieno: fatto · vuoto: riposo · bordo lime: da fare</div>');
+    /* 31/10: sette caselle grigie senza una parola sembravano un guasto */
+    var vuota=!giorni.some(function(g){return g&&(g.tipo||g.da_fare);});
+    return scheda('3','1',h+'</div><div class="nota" style="font-size:10px">'+(vuota
+      ?'nessun allenamento registrato questa settimana: si segnano dicendolo ad Ada («ho fatto il WOD»)'
+      :'pieno: fatto · vuoto: riposo · bordo lime: da fare')+'</div>');
   },
   /* CARD GENERICA «tracker» (ordine Diego 14/09: la dash si AMPLIA a box).
      Ada la aggiunge da chat scrivendo dash_salute_v2 con
@@ -1187,7 +1625,7 @@ function montaDiario30(){
     '<span '+chartAttrs('Diario · compilazione','bars','%','quanto è compilato il diario, giorno per giorno',labels,vals)+' style="flex:1;display:flex;gap:1.5px;position:relative;cursor:crosshair;min-width:0">'+
     vals.map(function(v){return '<span style="flex:1;height:10px;border-radius:2px;background:rgba(var(--accento-rgb),'+Math.max(0.08,v/100*0.9).toFixed(2)+');display:block"></span>';}).join('')+'</span>'+
     '<span data-chart-read data-chart-default="'+med+'% compilato" class="lettura" style="padding:2px 8px">'+med+'% compilato</span>'+
-    '<span data-chart-expand class="espandi" style="width:14px">'+svgEspandi+'</span>';
+    '<span data-chart-expand onclick="void 0" class="espandi" style="width:14px">'+svgEspandi+'</span>';
 }
 
 /* ═══════════ TAB DIETA ═══════════ */
@@ -1243,7 +1681,10 @@ REGISTRO.dieta={
          una regola sola per Totali, Giornata e chiunque altro (design R9) */
       var q=qualificaIntervallo(tot[r[1]],r[2]||'');
       if(q.nd) conND.push(r[0]+' ('+q.nd+' ND)');
-      h+='<div class="riga"><span class="k">'+r[0]+'</span><span class="v"'+(q.degradato?' style="color:var(--attenzione)"':'')+'>'+esc(q.testo)+'</span></div>';
+      /* 31/10: «tracce» (carboidrati quasi zero) e' il risultato voluto di un
+         regime low carb, non un guasto: il colore d'attenzione resta ai soli
+         dati MANCANTI (ND). Il regime non arriva alla pagina: colore neutro. */
+      h+='<div class="riga"><span class="k">'+r[0]+'</span><span class="v"'+(q.nd?' style="color:var(--attenzione)"':'')+'>'+esc(q.testo)+'</span></div>';
     });
     h+='<div class="nota">'+esc((st&&st.nota_giornata)||'Intervallo, non un numero secco: dipende dalle alternative scelte.')+
       (conND.length?' <span style="color:var(--attenzione)">Somma incompleta: '+esc(conND.join(', '))+' — ingredienti senza dato nella fonte.</span>':'')+'</div>';
@@ -1262,7 +1703,8 @@ REGISTRO.dieta={
         '<div style="color:var(--testo1);font:500 12px var(--font-ui)">'+esc(ric.titolo||('Ricetta '+ric.id))+'</div>'+
         '<div style="color:var(--testo3);font:400 11px/1.4 var(--font-ui)">'+esc((ric.voglia||ric.testo||'').slice(0,140))+'</div>'+
         '<button class="bott2" style="margin-top:5px;padding:4px" onclick="accettaRicetta('+ric.id+',this)">Accetta → Spesa</button></div>';}).join(''):
-      '<div class="nota">nessuna bozza in attesa: genera con Ada</div>')+'</div>'+
+      '<div class="nota">nessuna bozza in attesa: genera con Ada</div>')+
+      (ESITO_RICETTE?'<div class="nota">'+esc(ESITO_RICETTE)+'</div>':'')+'</div>'+
       '<div class="nota">Le accettate finiscono in Spesa, sezione variabile.</div>';
     return scheda('3','2',h);
   },
@@ -1278,7 +1720,7 @@ REGISTRO.dieta={
     var barre=kcal.map(function(v,i){return v==null?'<span style="flex:1"></span>':'<span style="flex:1;align-self:flex-end;height:'+Math.max(4,Math.round(v/max*100))+'%;border-radius:2px 2px 0 0;background:rgba(var(--accento-rgb),.3)"></span>';}).join('');
     var el=scheda('1','3','',null); el.setAttribute('data-chart-card','');
     el.innerHTML='<div style="display:flex;align-items:center;gap:9px"><span class="tit">Calorie e proteine</span>'+
-      '<span style="margin-left:auto" data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand class="espandi">'+svgEspandi+'</span></div>'+
+      '<span style="margin-left:auto" data-chart-read data-chart-default="'+esc(read)+'" class="lettura">'+esc(read)+'</span><span data-chart-expand onclick="void 0" class="espandi">'+svgEspandi+'</span></div>'+
       '<div '+chartAttrs('Calorie','bars','kcal','kcal al giorno · 30 giorni · confronto: proteine',labels,kcal,'proteine',prot)+' style="position:relative;flex:1;min-height:56px;cursor:crosshair;display:flex;align-items:stretch;gap:2px">'+cursore+(vivi.length?barre:muto())+'</div>'+
       '<div class="nota">barre: kcal · lime: proteine (nella lettura)</div>';
     return el;
@@ -1317,7 +1759,8 @@ function generaRicette(btn){
      la generazione e' un lavoro del coach, quindi passa dalla chat */
   var voglia=document.getElementById('ricettaVoglia').value.trim();
   mandaAdAlfred('Genera una ricetta '+(voglia?'con: '+voglia:'compatibile col piano di oggi')+'. Salvala in bozza tra le mie ricette.');
-  document.getElementById('ricetteEsito').innerHTML='<div class="nota">chiesto ad Ada: la proposta arriva nella risposta e la bozza compare in questa scheda al prossimo aggiornamento.</div>';
+  ESITO_RICETTE='chiesto ad Ada: la proposta arriva nella risposta e la bozza compare in questa scheda al prossimo aggiornamento.';
+  document.getElementById('ricetteEsito').insertAdjacentHTML('beforeend','<div class="nota">'+esc(ESITO_RICETTE)+'</div>');
 }
 function accettaRicetta(id,btn){
   /* contratto /api/ricette/stato: azione nel registro chiuso accetta|rifiuta|promuovi */
@@ -1567,7 +2010,7 @@ REGISTRO.brain={
     return scheda('1/3','1/3',h);
   },
   nuovo:function(D){
-    var tipi=[['pensiero','Pensiero'],['sogno','Sogno'],['pattern','Pattern'],['da dire','Da dire']];
+    var tipi=[['pensiero','Pensiero'],['sogno','Sogno'],['pattern','Pattern'],['da_dire','Da dire']];   /* da_dire col trattino basso: e' il valore che salute.terapia accetta (29/10) */
     var h='<div class="testa"><span class="tit">Nuovo appunto</span><span class="etk">TIPO</span></div>'+
       '<div style="display:flex;gap:5px;flex-wrap:wrap">'+tipi.map(function(t){return '<button class="chip'+(TIPO_NUOVO===t[0]?' on':'')+'" onclick="TIPO_NUOVO=\''+t[0]+'\';RENDER.brain()">'+t[1]+'</button>';}).join('')+'</div>'+
       '<textarea id="nuovoAppunto" class="campo" rows="3" placeholder="Scrivi qui, o dettalo ad Ada" style="resize:none"></textarea>'+
@@ -1670,7 +2113,8 @@ REGISTRO.coach={
       '<div style="display:flex;align-items:center;gap:10px"><span class="sfera" style="width:32px;height:32px"><i class="rosa" style="filter:blur(6px)"></i><i class="blu" style="filter:blur(7px)"></i></span>'+
       '<div style="flex:1"><div style="color:var(--testo1);font:500 15px var(--font-ui)">'+esc(nome)+'</div><div style="color:var(--testo4);font:400 10.5px var(--font-ui)">'+(nome==='Ada'?'nome predefinito':'nome scelto da te')+'</div></div>'+
       '<span style="color:var(--accento);font:500 11.5px var(--font-ui);cursor:pointer" onclick="cambiaNomeCoach()">Cambia</span></div>'+
-      '<div class="nota">Un solo assistente per salute e moda: nessuna etichetta, nessun canale da scegliere.</div>');
+      '<div class="nota">Un solo assistente per salute e moda: nessuna etichetta, nessun canale da scegliere.</div>'+
+      '<button class="bott2" type="button" onclick="esci()">Esci da questo dispositivo</button>');
   },
   fonti:function(D){
     return scheda('3','2',
@@ -1935,7 +2379,21 @@ function caricaBrain(){
       DATI.brainErrore=(r[0]&&r[0].__errore)||(r[1]&&r[1].__errore)||null;
     });
 }
+/* 31/10 (review giro 1, punto 10): i pasti di oggi arrivano per conto loro;
+   quando arrivano si ridisegna Oggi. Prima stavano nel Promise.all e, se
+   pendevano, trattenevano TUTTA la pagina fino al timeout di 2 minuti. */
+function caricaPastiOggi(){
+  var g=giornoSalute();
+  return api('/api/pasti?data='+g).then(function(r){
+    DATI.pastiOggi=r||null; DATI.pastiErrore=false;
+  },function(){
+    DATI.pastiOggi=null; DATI.pastiErrore=true;
+  }).then(function(){ if(TAB_ATTIVA==='oggi'&&RENDER.oggi&&DATI.dati182) RENDER.oggi(); });
+}
 function caricaTutto(){
+  /* 31/10 (review giro 1, punto 4): un caricamento partito con una sessione
+     poi sostituita non scrive i suoi risultati sopra quelli della nuova */
+  caricaPastiOggi();   /* in parallelo e FUORI dal blocco: se pende, il resto si mostra lo stesso */
   var oggi=new Date(); var iso=function(d){return d.toLocaleDateString('sv-SE');};
   var a7da=new Date(oggi);a7da.setDate(a7da.getDate()-6);
   var a28da=new Date(oggi);a28da.setDate(a28da.getDate()-27);
@@ -1974,6 +2432,8 @@ function caricaTutto(){
     DATI.chatStoria=Array.isArray(ok(r[12]))?ok(r[12]):((ok(r[12])||{}).messaggi||[]);
     DATI.obiettivi=ok(r[13])||null; DATI.checkStats=ok(r[14])||null;
     DATI.ricette=(ok(r[15])||{}).ricette||[];
+    /* review giro 1, punto 9: un ERRORE dell'aderenza non e' «nessuna valutazione» */
+    DATI.aderenza7Errore=!!(r[5]&&r[5].__errore);
     DATI.statoObiettivi=DATI.obiettivi&&DATI.obiettivi.stato?DATI.obiettivi.stato:null;
     var nomi=['contesto','dati','semaforo','tdee','qualità','aderenza 7gg','aderenza 28gg','box','abitudini','pliche','misure','nutrizione','chat','obiettivi','check','ricette'];
     FONTI_MUTE=nomi.filter(function(n,i){return r[i]&&r[i].__errore;});
@@ -2030,11 +2490,24 @@ function mostraRisposta(testo,seguiti){
     b.onclick=function(){document.getElementById('alfredTesto').value=s;inviaAda();};
     sg.appendChild(b);
   });
-  var x=document.createElement('button'); x.className='chip'; x.textContent='chiudi';
-  x.onclick=function(){box.classList.remove('si');document.getElementById('appfusto').classList.remove('ascolta');};
+  var x=document.createElement('button'); x.className='chip'; x.textContent='chiudi'; x.id='alfredRispChiudi';
+  x.onclick=chiudiRisposta;
   sg.appendChild(x);
   box.classList.add('si');
 }
+/* 31/10: la risposta si chiudeva SOLO col chip «chiudi» in fondo al testo.
+   Restava sopra la tab anche cambiandola e si prendeva i tocchi dei comandi
+   sotto. Ora si chiude anche cambiando tab e toccando fuori da lei e dalla barra. */
+function chiudiRisposta(){
+  document.getElementById('alfredRisposta').classList.remove('si');
+  var f=document.getElementById('appfusto'); if(f) f.classList.remove('ascolta');
+}
+document.addEventListener('pointerdown',function(e){
+  var r=document.getElementById('alfredRisposta');
+  if(!r||!r.classList.contains('si')||!e.target||!e.target.closest) return;
+  if(e.target.closest('#alfredRisposta,#barraAlfred,#pillola,#alfredSuggerimenti')) return;
+  chiudiRisposta();
+},true);
 function seguitiPer(tab,risposta){
   var s={oggi:['Come sto andando questa settimana?','Cosa mi manca oggi?'],
     corpo:['Segna le misure di oggi','Come va il trend del peso?'],
@@ -2055,7 +2528,8 @@ function barraArma(){
     var i=document.getElementById('alfredTesto');
     /* V19 (review visione): nella tab Coach si SCRIVE - la barra li' non
        si chiude mai nella pallina, o il campo di chat sparisce */
-    var inCoach=(typeof TAB_ATTIVA!=='undefined'&&TAB_ATTIVA==='coach')||location.hash==='#coach';
+    var inCoach=(typeof TAB_ATTIVA!=='undefined'&&TAB_ATTIVA==='coach')||location.hash==='#coach'||
+      (typeof VISTA_ALFRED!=='undefined'&&VISTA_ALFRED);   /* 31/10: anche nella vista Ada si scrive */
     var occupata=inCoach||ALFRED_OCCUPATO||i.value.trim()||document.activeElement===i||
       document.getElementById('alfredRisposta').classList.contains('si');
     if(occupata){barraArma();return;}
@@ -2106,8 +2580,11 @@ function inviaFile(file,tipo){
   if(file.size>4*1024*1024){mostraRisposta('File troppo grande (max 4 MB da qui): passalo su Telegram.',[]);return;}
   ALFRED_OCCUPATO=true;
   var r=new FileReader();
-  r.onerror=function(){ALFRED_OCCUPATO=false;mostraRisposta('Non sono riuscito a leggere il file dal dispositivo.',[]);};
+  var op=sessione.operazione(function(){try{r.abort();}catch(e){}});
+  r.onerror=function(){if(!op.viva())return;op.fine();ALFRED_OCCUPATO=false;mostraRisposta('Non sono riuscito a leggere il file dal dispositivo.',[]);};
   r.onload=function(){
+    if(!op.viva()) return;   /* letto dopo un cambio di sessione: non si invia */
+    op.fine();
     var b64=String(r.result).split(',')[1];
     document.getElementById('appfusto').classList.add('ascolta');
     mostraRisposta('Leggo '+file.name+'…',[]);
@@ -2128,17 +2605,25 @@ document.getElementById('alfredTesto').addEventListener('keydown',function(e){if
   e.preventDefault(); if(ev==='drop'&&e.dataTransfer.files[0]){var f=e.dataTransfer.files[0];inviaFile(f,f.type.indexOf('image')===0?'image':'file');}});});
 /* voce: ogni azione ha il suo comando parlato */
 var RICON=null;
-document.getElementById('micBtn').addEventListener('click',function(){
+function dettatura(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){mostraRisposta('La dettatura vocale non è disponibile in questo browser: scrivi nella barra (o usa la dettatura di sistema del telefono).',[]);return;}
   if(RICON){RICON.stop();RICON=null;return;}
-  RICON=new SR(); RICON.lang='it-IT'; RICON.interimResults=true;
-  document.getElementById('appfusto').classList.add('ascolta');
+  var r=RICON=new SR(); r.lang='it-IT'; r.interimResults=true;
   var campo=document.getElementById('alfredTesto');
-  RICON.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;campo.value=t;};
-  RICON.onend=function(){RICON=null;if(campo.value.trim())inviaAda();else document.getElementById('appfusto').classList.remove('ascolta');};
-  RICON.start();
-});
+  /* review disegno 4 (bloccante 2): al cambio di sessione la dettatura si
+     interrompe e quello che arriva dopo non viene ne' scritto ne' inviato */
+  var op=sessione.operazione(function(){try{r.abort();}catch(e){} if(RICON===r)RICON=null;
+    document.getElementById('appfusto').classList.remove('ascolta');});
+  document.getElementById('appfusto').classList.add('ascolta');
+  var dettato='';   /* il risultato di QUESTA dettatura: e' l'unica cosa che puo' partire */
+  r.onresult=function(e){if(!op.viva())return;var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;dettato=t;campo.value=t;};
+  r.onend=function(){if(!op.viva())return;op.fine();RICON=null;
+    if(dettato.trim()){campo.value=dettato;inviaAda();}
+    else document.getElementById('appfusto').classList.remove('ascolta');};
+  r.start();
+}
+document.getElementById('micBtn').addEventListener('click',dettatura);
 function apriCheck(){mandaAdAlfred('Apriamo il check serale adesso: fammi le domande.');}
 /* Il vendor dei grafici (handoff, cosi' com'e') disegna nel pannello espanso
    «Inserisci qui / Salva» senza motore dietro. Il motore glielo da' la pagina:
@@ -2147,13 +2632,33 @@ function apriCheck(){mandaAdAlfred('Apriamo il check serale adesso: fammi le dom
 document.addEventListener('click',function(e){
   var dentro=e.target&&e.target.closest?e.target.closest('[data-chart-overlay]'):null;
   if(!dentro) return;
-  var s=e.target.closest('span'); if(!s||s.textContent!=='Salva') return;
+  /* 31/10: anche «Valore di oggi» (disegnato come un campo) fa quello che
+     promette: prima al tocco non succedeva niente (review giro 1, punto 8) */
+  var s=e.target.closest('span,div');
+  var finto=s&&s.tagName==='DIV'&&/^Valore di oggi/.test(s.textContent||'');
+  if(!s||(!finto&&s.textContent!=='Salva')) return;
   var titolo=dentro.querySelector('span'); var nome=(titolo&&titolo.textContent)||'la serie';
   var v=prompt('Valore di oggi per «'+nome+'» (lo registra Ada):');
   if(v==null||!String(v).trim()) return;
   dentro.remove();
   mandaAdAlfred('Registra per oggi '+nome.toLowerCase()+': '+String(v).trim());
 });
+
+/* 31/10: il vendor (intoccato) disegna «chiudi», «Valore di oggi» e «Salva»
+   come span/div senza onclick, e ascolta solo il CLICK: col dito, su WebKit,
+   il tocco su un elemento cosi' non diventa click e il grafico espanso non si
+   chiudeva. Un onclick vuoto li rende «cliccabili» per Safari. Si fa qui,
+   quando il vendor aggiunge il pannello, senza toccare il suo file. */
+if(window.MutationObserver) new MutationObserver(function(muta){
+  muta.forEach(function(m){ [].forEach.call(m.addedNodes||[],function(n){
+    if(!n.querySelectorAll||!n.hasAttribute||!n.hasAttribute('data-chart-overlay')) return;
+    [].forEach.call(n.querySelectorAll('[data-chart-close],span,div'),function(x){
+      if(x.hasAttribute('data-chart-close')||x.textContent==='Salva'||(x.tagName==='DIV'&&/^Valore di oggi/.test(x.textContent||''))){
+        x.setAttribute('onclick','void 0'); x.style.cursor='pointer';
+      }
+    });
+  });});
+}).observe(document.body,{childList:true,subtree:true});
 
 /* ═══ RIORDINO WIDGET — tieni premuto una scheda e trascinala, come le app
    del telefono. Su mobile cambia l'ordine della colonna; su desktop le due
@@ -2267,6 +2772,8 @@ function apriAlfred(){
   var mt=document.getElementById('mobTitolo'); if(mt) mt.textContent='Ada';
   var md=document.querySelector('#testata .modulo'); if(md) md.textContent='Ada';
   if(location.hash!=='#alfred') location.hash='alfred';
+  /* 31/10: aprendo Ada si vedeva solo la pallina, nessun campo dove scrivere */
+  if(typeof barraApri==='function') barraApri();
   caricaArchivioChat();
 }
 function chiudiAlfred(){
@@ -2418,10 +2925,29 @@ document.getElementById('alfredTesto').addEventListener('focus',chiudiSuggerimen
 /* ═══ AVVIO ═══ */
 function etichettaSchermo(){document.getElementById('app').setAttribute('data-screen-label',window.innerWidth<=760?'app mobile':'app desktop');}
 window.addEventListener('resize',etichettaSchermo);
+/* 31/10: fra l'ingresso e l'arrivo dei dati (fino a diversi secondi a freddo)
+   la tab Oggi restava SPENTA e vuota: sembrava rotta. Ora si accende subito
+   con uno scheletro che dice che sta caricando; montaBlocchi lo sostituisce
+   coi riquadri veri. Se il caricamento cade del tutto, lo dice. */
+function mostraAttesa(msg,errore){
+  var p=document.querySelector&&document.querySelector('.pane[data-pane="oggi"]'); if(!p) return;
+  if(p.querySelector&&p.querySelector('[data-blocco]')&&!errore) return;
+  if(document.querySelectorAll) [].forEach.call(document.querySelectorAll('.pane.on'),function(x){x.classList.remove('on');});
+  p.classList.add('on');
+  var h='<div class="card attesa" style="grid-column:1/-1"><span class="tit">'+esc(msg)+'</span>'+
+    (errore?'':'<div class="nota">i riquadri compaiono appena arrivano i dati</div>')+'</div>';
+  if(!errore) for(var i=0;i<5;i++) h+='<div class="card attesa scheletro" aria-hidden="true"></div>';
+  p.innerHTML=h;
+}
 function avvia(){
   etichettaSchermo(); montaTabs();
   var h=(location.hash||'').replace('#','');
-  caricaTutto().then(function(){
+  mostraAttesa('Carico i dati…');
+  /* S3: l'avvio e la navigazione automatica stanno nel cancello: un avvio
+     superato (sessione cambiata nel frattempo) non arriva mai a vai() */
+  sessione.esegui(function(){return caricaTutto();}).catch(function(e){
+    mostraAttesa('Dati non caricati: '+((e&&e.message)||'errore')+'. Riprova fra poco.',true); throw e;
+  }).then(function(){
     if(h==='alfred'){apriAlfred();return;}
     vai(TABS.some(function(t){return t.id===h;})?h:'oggi');
   });
@@ -2431,11 +2957,12 @@ window.addEventListener('hashchange',function(){
   if(h==='alfred'){if(!VISTA_ALFRED)apriAlfred();return;}
   if(TABS.some(function(t){return t.id===h;})&&h!==TAB_ATTIVA)vai(h);
 });
-if(!TOK) document.getElementById('login').classList.add('si');
+if(!TOK) mostraIngresso('');
 else avvia();
 </script>
 
-<!-- FASE 2 — scelta della pelle. Temporaneo: sparisce quando Diego ha scelto. -->
+<!-- FASE 2 — scelta della pelle. Temporaneo: sparisce quando Diego ha scelto.
+     Dal 31/10 si vede SOLO con ?pelli nell'indirizzo (es. salute.html?pelli). -->
 <div id="pelli" hidden>
   <span class="eti">pelle</span>
   <button type="button" data-p="attuale" aria-pressed="false">Attuale</button>
@@ -2473,7 +3000,12 @@ else avvia();
     var salvata='attuale';
     try{ salvata=localStorage.getItem('pelle')||'attuale'; }catch(e){}
     applica(salvata,false);
-    box.hidden=false;
+    /* 31/10: la striscia e' uno strumento di COLLAUDO. Stava fissa a schermo,
+       sopra schede, barra di Ada e dock, e Diego viveva la pagina come «l'app
+       di test con piu' colori». Ora la pelle salvata si applica sempre, ma la
+       striscia compare solo aprendo la pagina con ?pelli nell'indirizzo. */
+    var cerca=''; try{ cerca=String((location&&location.search)||''); }catch(e){}
+    box.hidden=!/[?&]pelli(=|&|$)/.test(cerca);
     if(box.addEventListener) box.addEventListener('click',function(e){
       var n=e && e.target;
       while(n && n!==box && !(n.dataset && n.dataset.p)) n=n.parentNode;

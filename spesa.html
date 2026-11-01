@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Diego_OS · Spesa</title>
+<title>DiegoOS · Spesa</title>
 <!-- JSZip vendorizzato, non da CDN: un .xlsx vero e uno ZIP, e la libreria che
      lo scrive non deve arrivare dalla rete mentre stai scaricando un file
      autenticato. Provenienza, licenza e sha256 in vendor/jszip-3.10.1/. -->
@@ -58,8 +58,12 @@
   .riga>*{flex:1;min-width:130px}
   .ok{color:var(--good);font-size:12px} .avviso{color:var(--warning);font-size:12px}
   .spin{color:var(--muted);font-size:13px}
+  /* 31/10 (giro 4, P1): pagina superata ma raggiungibile. L'ingresso era una
+     colonna di 420px e, ai lati, la pagina sotto restava toccabile (come in
+     Psicologa). Ora copre tutto lo schermo e sta sopra la navigazione; il
+     contenuto resta una colonna di 420px al centro grazie al padding. */
   #login{position:fixed;inset:0;background:var(--page);display:flex;flex-direction:column;
-         justify-content:center;padding:32px;gap:12px;z-index:10;max-width:420px;margin:0 auto}
+         justify-content:center;padding:32px max(32px,calc(50vw - 210px));gap:12px;z-index:30}
   #login .mark{font:700 22px var(--disp);letter-spacing:.22em;color:var(--accent)}
   .vista{display:none}.vista.on{display:block}
 
@@ -97,7 +101,7 @@
 <body><div style="background:#A3FF0022;border-bottom:1px solid #A3FF0055;color:#F5F5F7;font:500 12px Sora,system-ui;padding:8px 14px;text-align:center">Questa pagina è SUPERATA: la nuova sede è <a href="salute.html#spesa" style="color:#A3FF00">Salute → Spesa</a>. Resta qui solo come riserva.</div>
 
 <div id="login">
-  <div class="mark">DIEGO_OS</div>
+  <div class="mark">DiegoOS</div>
   <p class="spin">Codice di accesso. Resta salvato su questo dispositivo.</p>
   <input id="tok" type="password" placeholder="codice" autocomplete="current-password">
   <button class="azione" onclick="entra()">Entra</button>
@@ -106,7 +110,7 @@
 
 <div class="shell">
   <aside class="dock">
-    <div class="mark">DIEGO_OS</div>
+    <div class="mark">DiegoOS</div>
     <a class="mod" href="index.html" title="Soldi e Track" style="font-size:16px">&#9670;<span class="lbl">HOME</span></a>
     <a class="mod" href="salute.html" title="Health">&#10084;<span class="lbl">HEALTH</span></a>
     <span class="mod active" title="Spesa">&#128722;<span class="lbl">SPESA</span></span>
@@ -690,7 +694,7 @@ function scaricaExcel(){
     (piano.alternative||[]).forEach(function(a){
       pianoR.push([ETICHETTA_PASTO[a.pasto]||a.pasto, a.lettera, a.testo]);
     });
-    var testa = ['Lista spesa Diego_OS — scheda del '+(piano.data||'?')+' ('+(piano.titolo||'')+')'];
+    var testa = ['Lista spesa DiegoOS — scheda del '+(piano.data||'?')+' ('+(piano.titolo||'')+')'];
     return costruisciXlsx([
       { nome:'Catalogo',  righe:[testa,[NOTA_TESTA],[]].concat(catalogo) },
       { nome:'Usi',       righe:[testa,[NOTA_TESTA],[]].concat(usi) },

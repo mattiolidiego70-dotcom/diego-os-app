@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Tesoreria · Diego OS</title>
+<title>Tesoreria · DiegoOS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#050505">
 <!-- STANDALONE su iPhone (28/10). iOS legge il manifest, ma per la schermata
@@ -42,7 +42,7 @@
 </script>
 <style>
 /* ══════════════════════════════════════════════════════════════════════════
-   TESORERIA — linea Diego OS. I token stanno in pelle.css, come impone il
+   TESORERIA — linea DiegoOS. I token stanno in pelle.css, come impone il
    design system: nessun colore scritto a mano nei componenti.
    La bozza chiaro/verde era il contratto delle FUNZIONI, non il tema.
    ══════════════════════════════════════════════════════════════════════════ */
@@ -220,6 +220,11 @@ td.drop{outline:2px dashed var(--accento-45);outline-offset:-3px;background:var(
   -webkit-backdrop-filter:blur(26px) saturate(160%);border:1px solid var(--bordo-forte);
   transition:width .25s cubic-bezier(.2,.8,.2,1),padding .25s}
 #alfred.chiusa{width:52px;padding:6px;gap:0;justify-content:center}
+/* 31/10 (review Codex, famiglia delle sovrapposizioni): il dettaglio di una
+   voce (z-index 60) sale dal fondo e la barra di Ada (70) gli restava SOPRA,
+   prendendosi il tocco di Chiudi e Salva. Mentre il dettaglio e' aperto la
+   barra e la sua risposta si tolgono; chiuso il dettaglio, tornano da sole. */
+body:has(#dettaglio.si) #alfred,body:has(#dettaglio.si) #rispostaAlfred{display:none}
 #alfred.chiusa #alfredIn,#alfred.chiusa #alfredVai{display:none}
 /* LA SFERA DI ADA — ridisegno 23/10 (collaudo Diego 22/10: «il pallino e'
    fatto male»). Stessa identita' di salute.html: corpo scuro dal token
