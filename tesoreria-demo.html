@@ -85,6 +85,12 @@ input,select,textarea{font-size:16px}
 #rail .voce{width:42px;height:38px;flex:none;border-radius:11px;display:flex;align-items:center;
   justify-content:center;color:rgba(var(--luce-rgb),.5);cursor:pointer;background:none;border:0}
 #rail .voce.on{background:var(--accento-fondo-16);border:1px solid var(--accento-45);color:var(--accento)}
+/* 1/11 (segnalato da Diego): dalla Tesoreria non si tornava alla Salute. Il
+   ritorno e' la stessa icona della voce Salute di salute.html, con le misure
+   delle voci del rail; classe sua (non .voce), perche' il rail assegna vaiA()
+   a ogni .voce e lo dirotterebbe su una scheda interna. */
+#rail .ritorno{width:42px;height:38px;flex:none;border-radius:11px;display:flex;align-items:center;
+  justify-content:center;color:var(--accento);border:1px solid var(--accento-45);text-decoration:none}
 #colonna{position:relative;display:flex;flex-direction:column;min-width:0;
   background:linear-gradient(180deg,rgba(var(--luce-rgb),.02),rgba(var(--ombra-rgb),.14))}
 
@@ -344,6 +350,7 @@ table.mem input{width:100%;min-width:90px;background:rgba(var(--luce-rgb),.05);b
     padding:7px 10px;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;flex:none;
     -webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
   #rail .voce{width:44px;height:44px;border-radius:12px;scroll-snap-align:center}
+  #rail .ritorno{width:44px;height:44px;border-radius:12px}
   /* flex:none anche sul logo: in una riga che scorre, l'unico elemento senza
      flex:none assorbe tutto il restringimento — il € si era ridotto a una
      scheggia verticale (visto nella foto del 28/10) */
@@ -405,6 +412,7 @@ table.mem input{width:100%;min-width:90px;background:rgba(var(--luce-rgb),.05);b
 <div id="app">
   <nav id="rail" aria-label="Moduli">
     <div class="logo" aria-hidden="true">€</div>
+    <a class="ritorno" href="salute.html#oggi" title="Torna alla Salute" aria-label="Torna alla Salute"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></a>
     <button class="voce on" data-tab="conti" title="Conti e previsione" aria-label="Conti e previsione">◧</button>
     <button class="voce" data-tab="inbox" title="Import e Inbox" aria-label="Import e Inbox">⇥</button>
     <button class="voce" data-tab="scenari" title="Scenari e ipotesi" aria-label="Scenari e ipotesi">⑂</button>
