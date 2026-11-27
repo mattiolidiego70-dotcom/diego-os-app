@@ -327,7 +327,10 @@ async function chiediAccesso(tipo, corpo) {
 async function rinnova() {
   if (!SESS || !SESS.refresh_token) throw new Error("La sessione è scaduta: entra di nuovo.");
   const g = GEN;
-  const nuova = await chiediAccesso("refresh_token", { refresh_token: SESS.refresh_token });
+  let nuova;
+  // anche un errore arrivato dopo «Esci» appartiene alla sessione vecchia: non deve chiudere quella nuova (review g2)
+  try { nuova = await chiediAccesso("refresh_token", { refresh_token: SESS.refresh_token }); }
+  catch (e) { vivo(g); throw e; }
   vivo(g);   // se nel frattempo Diego è uscito, la sessione nuova non si salva
   SESS = nuova;
   scriviLS(K_SESSIONE, SESS);
