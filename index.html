@@ -1,0 +1,1439 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tesoreria · DiegoOS</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* Palette, font e aspetto della demo validata da Diego (docs/demo/tesoreria-v01-demo-20261126.html). La grafica si rifà con Diego. */
+:root{
+  --blu:#14171d; --blu2:#3a4150; --turchese:#5a8f00; --turchese-tenue:#eef6df; --acqua:#d7ecb0; --lime:#a6e22e;
+  --fondo:#f6f6f2; --carta:#fff; --bordo:#e3e3dc; --testo:#14171d; --testo2:#525760; --testo3:#8a8d93;
+  --verde:#3d7d00; --verde-tenue:#eef6df; --rosso:#d03b3b; --rosso-tenue:#fbeaea; --ambra:#e09a00; --ambra-tenue:#fdf3dc;
+  --viola:#7a6fd6; --viola-tenue:#efedfb;
+  --ombra:0 1px 2px rgba(20,23,29,.05),0 6px 18px rgba(20,23,29,.05); --r:12px;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--fondo);color:var(--testo);font:400 14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.neg{color:var(--rosso)} .pos{color:var(--verde)}
+:focus-visible{outline:2px solid var(--turchese);outline-offset:2px}
+a{color:var(--blu2)}
+
+#app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+#nav{background:var(--blu);color:#fff;display:flex;flex-direction:column;padding:18px 12px;position:sticky;top:0;height:100vh;overflow-y:auto;min-width:0}
+.marchio{display:flex;align-items:center;gap:10px;padding:0 8px 16px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:10px}
+.marchio .logo{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 40%,#e4ffad 0 28%,#a6e22e 29% 62%,#5a8f00 63%);flex:none}
+.marchio b{display:block;font-size:16px}
+.marchio small{display:block;color:#a6e22e;font-size:11px}
+#nav a{display:flex;align-items:center;gap:9px;color:#c9cbc4;text-decoration:none;padding:8px 10px;border-radius:9px;margin:1px 0;cursor:pointer;font-weight:500}
+#nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+#nav a.attivo{background:var(--lime);color:#14171d;font-weight:600}
+#nav a.dopo{opacity:.5}
+#nav a .ic{width:18px;text-align:center;opacity:.9}
+#nav a .v{margin-left:auto;font-size:10px;color:#8a8d93;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:0 5px}
+#nav a.attivo .v{color:#14171d;border-color:rgba(20,23,29,.35)}
+#nav a .conta{background:var(--lime);color:#14171d;border-radius:10px;font-size:11px;padding:0 7px;font-weight:700}
+#nav a.attivo .conta{background:#14171d;color:var(--lime)}
+#nav .sez{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#7d8188;margin:12px 10px 4px}
+#nav .piede{margin-top:auto;font-size:11px;color:#8a8d93;padding:10px 8px;border-top:1px solid rgba(255,255,255,.12)}
+main{min-width:0;display:flex;flex-direction:column}
+#testata{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:12px 26px;background:var(--carta);border-bottom:1px solid var(--bordo);position:sticky;top:0;z-index:20}
+#testata h1{font-size:19px;margin:0;color:var(--blu);font-weight:700}
+#testata .vtag{font-size:11px;color:var(--testo3);margin-right:auto;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.segmenti{display:inline-flex;background:var(--fondo);border:1px solid var(--bordo);border-radius:10px;padding:3px;flex-wrap:wrap;max-width:100%}
+.segmenti button{border:0;background:none;padding:5px 11px;border-radius:7px;cursor:pointer;color:var(--testo2);font-weight:500}
+.segmenti button.attivo{background:var(--blu);color:#fff}
+#vista{padding:20px 26px 100px;max-width:1500px;width:100%}
+
+.griglia{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(400px,1fr))}
+@media(max-width:1100px){.g2{grid-template-columns:minmax(0,1fr)}}
+.mt{margin-top:16px}
+.cruscotto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;grid-auto-flow:row dense;align-items:stretch}
+.widget.span2{grid-column:span 2}.widget.span3{grid-column:span 3}
+@media(max-width:1100px){.cruscotto{grid-template-columns:minmax(0,1fr)}.cruscotto .widget.span3,.cruscotto .widget.span2{grid-column:auto}}
+.w-testa{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+.w-testa h3{margin:0 auto 0 0!important}
+.w-maniglia{cursor:grab;color:#b4b7ae;font-size:16px;user-select:none;line-height:1;padding:2px}
+.w-maniglia:hover{color:#14171d}
+.w-pin{border:0;background:none;cursor:pointer;font-size:13px;opacity:.3;filter:grayscale(1);padding:2px 4px}
+.w-pin:hover{opacity:.7}
+.w-pin.on{opacity:1;filter:none}
+.widget.fissato{box-shadow:0 0 0 2px var(--lime),var(--ombra)}
+.widget.piatto{background:none;border:0;box-shadow:none;padding:0}
+.widget.piatto.fissato{box-shadow:0 0 0 2px var(--lime);border-radius:var(--r);padding:8px}
+.widget.trascinato{opacity:.35}
+.widget.bersaglio{outline:2px dashed var(--turchese);outline-offset:4px}
+.segmenti.mini{padding:2px}
+.segmenti.mini button{font-size:11.5px;padding:3px 8px}
+.avv{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #f0f0ea;font-size:13px}
+.avv:last-child{border-bottom:0}
+.avv .ico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;flex:none;background:#eef1f3;margin:0}
+.avv.ko .ico{background:var(--rosso-tenue);color:var(--rosso)}
+.avv.ambra .ico{background:var(--ambra-tenue);color:#93600f}
+.avv.info .ico{background:#eef6df;color:#3d7d00}
+.avv.ok .ico{background:#eef6df;color:#3d7d00}
+.avv .t{min-width:0;flex:1}
+.avv .t > b{display:block;font-weight:600;color:var(--testo)}
+.avv .t span{color:var(--testo2);font-size:12px}
+.avv .az{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#campanella{border:1px solid var(--bordo);background:#fff;border-radius:10px;padding:5px 10px;cursor:pointer;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+#campanella b{background:var(--rosso);color:#fff;border-radius:10px;font-size:11px;padding:0 6px}
+#campanella b:empty{display:none}
+.card{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--r);box-shadow:var(--ombra);padding:16px 18px;min-width:0}
+.card h3{margin:0 0 3px;font-size:15px;color:var(--blu);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h3 .dx{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.card .sotto{color:var(--testo3);font-size:12px;margin-bottom:12px}
+.kpi .etichetta{color:var(--testo2);font-size:12px;font-weight:500}
+.kpi .valore{font-size:23px;font-weight:700;color:var(--blu);margin:4px 0 2px;overflow-wrap:anywhere}
+.kpi .nota{font-size:12px;color:var(--testo3)}
+.kpi.allarme{border-color:#f1c3cc;background:linear-gradient(0deg,#fff,#fff6f7)}
+.kpi.allarme .valore{color:var(--rosso)}
+.titolo-sezione{display:flex;align-items:center;gap:12px;margin:24px 0 12px;flex-wrap:wrap}
+.titolo-sezione h2{font-size:15px;margin:0;color:var(--blu)}
+.titolo-sezione .riga{flex:1;height:1px;background:var(--bordo);min-width:20px}
+.intro{color:var(--testo2);margin:0 0 16px;max-width:920px}
+.grafico{position:relative;height:280px}
+.grafico.alto{height:330px}
+.grafico.basso{height:210px}
+.vuoto{color:var(--testo3);text-align:center;padding:40px 20px}
+.vuoto .grande{font-size:34px;margin-bottom:6px}
+.legenda{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--testo2);margin:0 0 8px}
+.legenda span{display:inline-flex;align-items:center;gap:5px}
+
+.tabella-box{overflow:auto;border:1px solid var(--bordo);border-radius:10px;background:#fff;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid #edf1f4;text-align:left;vertical-align:middle}
+th{background:#f3f3ee;color:var(--testo2);font-weight:600;font-size:12px;position:sticky;top:0;z-index:2;white-space:nowrap}
+thead tr.filtri-col th{top:31px;background:#fafaf7;padding:4px 6px;font-weight:400}
+thead tr.filtri-col input,thead tr.filtri-col select{width:100%;min-width:70px;border:1px solid var(--bordo);border-radius:6px;padding:3px 6px;background:#fff;font-size:12px}
+td.n,th.n{text-align:right}
+tr.clic{cursor:pointer} tr.clic:hover td{background:#f4f8ec}
+tr.tot td{font-weight:700;background:#f3f3ee}
+.excel td{border-right:1px solid #edf1f4}
+.excel td:first-child,.excel th:first-child{position:sticky;left:0;z-index:1;background:inherit}
+.excel tbody td:first-child{background:#fff}
+.excel tbody tr.tot td:first-child{background:#f3f3ee}
+.excel tbody tr.sub td:first-child{background:#fafaf7}
+.excel thead th:first-child{z-index:3;background:#f3f3ee}
+td.dc{text-decoration:underline dotted #e09a00;text-underline-offset:3px}
+input.cella{width:100%;min-width:70px;border:1px solid transparent;background:transparent;padding:3px 5px;border-radius:5px;text-align:right}
+input.cella:hover{border-color:var(--bordo)} input.cella:focus{border-color:var(--turchese);background:#fff;outline:0}
+input.cella.sx{text-align:left}
+.filtri{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.filtri input,.filtri select,.campo-form input,.campo-form select{border:1px solid var(--bordo);border-radius:8px;padding:6px 9px;background:#fff;max-width:100%}
+.filtri input[type=search]{min-width:200px}
+.filtri label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--testo2);flex-wrap:wrap}
+
+/* cassa */
+.cassa td{white-space:nowrap}
+.cassa td.voce{white-space:normal;min-width:240px}
+.cassa tr.mese td{background:var(--blu);color:#fff;font-weight:600;font-size:12.5px}
+.cassa tr.giorno td{background:#f3f3ee;font-weight:600;font-size:12.5px;color:var(--testo2)}
+.cassa tr.giorno.oggi td{background:var(--ambra-tenue);color:#7a4f0a}
+.cassa tr.giorno.passato td{color:var(--testo3)}
+.cassa tr.giorno td.saldo{color:var(--testo)}
+.cassa tr.voce td{border-bottom-color:#f2f5f7}
+.cassa tr.voce.atteso td.voce,.cassa tr.voce.sospeso td.voce{font-style:italic}
+.cassa tr.voce.inbox td.voce,.cassa tr.voce.sospeso td.voce{color:#7a4f0a}
+.cassa td.saldo{text-align:right;font-variant-numeric:tabular-nums}
+.cassa td.saldo.fioco{color:#b3c1cb}
+.cassa td.saldo.mio{font-weight:600}
+.cassa td.saldo.basso{background:var(--rosso-tenue)!important;color:var(--rosso)!important;font-weight:700}
+.ico{display:inline-block;width:16px;text-align:center;margin-right:4px}
+.lampeggia td{animation:lamp 1.6s ease}
+@keyframes lamp{0%,40%{background:#fff2c6}100%{}}
+.tag{font-size:11px;color:var(--testo3);font-style:normal}
+
+.btn{border:1px solid var(--bordo);background:#fff;border-radius:9px;padding:6px 12px;cursor:pointer;font-weight:500;color:var(--blu);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--turchese)}
+.btn.prim{background:var(--lime);border-color:#8fc71f;color:#14171d;font-weight:600}
+.btn.prim:hover{background:#97d21f}
+.btn.rosso{color:var(--rosso)}
+.btn.piccolo{padding:3px 9px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:20px;padding:1px 8px;font-size:11.5px;font-weight:600;white-space:nowrap;font-style:normal}
+.chip.sicura{background:var(--verde-tenue);color:#16774f}
+.chip.giroconto{background:#eaf0fb;color:#2b5aa8}
+.chip.guardare{background:var(--rosso-tenue);color:#a22c41}
+.chip.doppione{background:#eef1f3;color:#66788a}
+.chip.cat{background:#eef3f7;color:var(--blu2);font-weight:500}
+.chip.stima{background:transparent;border:1px dashed #e09a00;color:#93600f;font-weight:500;padding:0 7px}
+.chip.cnt{background:#f3f3ee;color:var(--testo);font-weight:500}
+.chip.cnt .pallino{width:8px;height:8px;margin-right:2px}
+.chip.nat{font-size:11px}
+.chip.n-entrata{background:#eef6df;color:#3d7d00}
+.chip.n-fissa{background:#e6e7e2;color:#14171d}
+.chip.n-variabile{background:var(--ambra-tenue);color:#93600f}
+.chip.n-finanziaria{background:var(--viola-tenue);color:#5a4fb8}
+.chip.n-tasse{background:var(--rosso-tenue);color:#a52a2a}
+.chip.n-carta{background:#e6f0fc;color:#2a6cc0}
+.chip.n-giroconto{background:#eef1f3;color:#66788a}
+.chip.n-vuota{background:#fff;border:1px dashed #b4b7ae;color:var(--testo3)}
+.chip.oggi{background:var(--ambra);color:#fff}
+tr.sub td{font-weight:600;background:#fafaf7}
+.pallino{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;flex:none}
+td .rientro{padding-left:18px;display:inline-block}
+
+.banner{display:flex;gap:14px;align-items:center;border-radius:12px;padding:12px 16px;margin-bottom:14px;border:1px solid;flex-wrap:wrap}
+.banner.ko{background:var(--rosso-tenue);border-color:#f1c3cc}
+.banner.ambra{background:var(--ambra-tenue);border-color:#f0d6a8}
+.banner b{display:block}
+.formula{font-size:12.5px;color:var(--testo2)}
+
+.semafori{display:flex;gap:3px;flex-wrap:wrap;margin:6px 0 10px}
+.semafori i{width:18px;height:18px;border-radius:4px;display:inline-block;background:var(--verde)}
+.semafori i.ko{background:var(--rosso)} .semafori i.grey{background:#b9c5ce} .semafori i.nessuno{background:#fff;border:1px dashed #c9ccc4}
+.campo{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f0f3f5;font-size:13px;flex-wrap:wrap}
+.campo>span:first-child{color:var(--testo2)}
+.campo-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.campo-form label{font-size:12px;color:var(--testo2);display:flex;flex-direction:column;gap:3px}
+
+/* cassetto, avviso */
+#cassetto{position:fixed;top:0;right:0;width:min(440px,100vw);height:100vh;background:#fff;box-shadow:-10px 0 30px rgba(0,40,70,.15);transform:translateX(105%);transition:transform .22s ease;z-index:50;display:flex;flex-direction:column;visibility:hidden}
+#cassetto.aperto{transform:none;visibility:visible}
+#cassetto .testa{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--bordo);gap:10px}
+#cassetto .testa h3{margin:0;color:var(--blu);margin-right:auto;font-size:16px;min-width:0;overflow-wrap:anywhere}
+#cassetto .corpo{padding:14px 18px;overflow-y:auto}
+#cassetto h4{margin:16px 0 8px;color:var(--blu);font-size:13.5px}
+.storia{list-style:none;padding:0;margin:0;border-left:2px solid var(--acqua)}
+.storia li{padding:0 0 10px 14px;position:relative;font-size:12.5px}
+.storia li::before{content:'';position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--turchese)}
+#avviso{position:fixed;bottom:22px;left:50%;transform:translate(-50%,120px);background:#14171d;color:#fff;padding:10px 12px 10px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,40,70,.3);transition:transform .25s ease,opacity .25s;opacity:0;z-index:60;width:max-content;max-width:min(92vw,640px);font-size:13.5px;pointer-events:none;display:flex;gap:12px;align-items:center;visibility:hidden}
+#avviso.visibile{transform:translate(-50%,0);opacity:1;pointer-events:auto;visibility:visible}
+#avviso span{min-width:0;overflow-wrap:anywhere}
+#avviso button{background:var(--lime);color:#14171d;border:0;border-radius:8px;padding:5px 10px;font-weight:600;cursor:pointer;flex:none}
+#avviso.errore{background:#5c1a1a}
+
+.inb-r{display:grid;grid-template-columns:84px minmax(190px,1.3fr) 96px minmax(300px,1.7fr) auto;gap:8px 14px;align-items:center;padding:12px 2px;border-top:1px solid var(--bordo)}
+.inb-r:first-child{border-top:0}
+.inb-r .quando{font-size:12.5px;color:var(--testo2);line-height:1.7}
+.inb-r .descr{min-width:0}
+.inb-r .descr b{display:block;font-weight:600;overflow-wrap:anywhere}
+.inb-r .descr span{font-size:12px;color:var(--testo3)}
+.inb-r .imp{text-align:right;font-weight:600}
+.scelte{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.scelte select{border:1px solid var(--bordo);border-radius:8px;padding:4px 7px;background:#fff;font-size:12.5px;max-width:240px;min-width:0}
+.scelte select.sel-nat{font-weight:600}
+.scelte select.n-entrata{background:#eef6df}.scelte select.n-fissa{background:#e6e7e2}.scelte select.n-variabile{background:var(--ambra-tenue)}.scelte select.n-finanziaria{background:var(--viola-tenue)}.scelte select.n-tasse{background:var(--rosso-tenue)}.scelte select.n-carta{background:#e6f0fc}.scelte select.n-giroconto{background:#eef1f3}
+.scelte select.manca{border-color:var(--rosso)}
+.inb-r .az{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.inb-gruppo{margin-bottom:16px}
+.inb-riass{margin:0;font-size:13px;color:var(--testo2);line-height:1.8}
+.inb-banca td{vertical-align:top}
+.inb-banca .scelte{margin-bottom:4px}
+tr.spento td{opacity:.6}
+@media(max-width:900px){.inb-r{grid-template-columns:minmax(0,1fr) auto}.inb-r .descr,.inb-r .scelte,.inb-r .az{grid-column:1/-1}.inb-r .descr{order:-1}.inb-r .az{justify-content:flex-start}}
+.serie-avv{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:var(--ambra-tenue);border:1px solid #f0d6a8;border-radius:9px;padding:8px 10px;font-size:12.5px;color:#6b4a0c;margin-top:4px}
+.serie-avv.in-attesa{border:2px solid var(--ambra)}
+.serie-avv .az{display:flex;gap:6px;flex-wrap:wrap}
+.serie-avv .btn{white-space:normal;text-align:left}
+.nat-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-2px 0 12px}
+.nat-tot{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bordo);background:#fff;border-radius:20px;padding:3px 10px 3px 4px;cursor:pointer;font-size:12.5px}
+.nat-tot.attivo{border-color:#14171d;box-shadow:0 0 0 1px #14171d}
+.excel .scelte{flex-wrap:nowrap}
+.excel td .scelte select{max-width:150px}
+
+/* accesso */
+#accesso{min-height:100vh;display:grid;place-items:center;padding:16px}
+#form-accesso{width:min(380px,100%);display:flex;flex-direction:column;gap:12px}
+#form-accesso .marchio{border:0;margin:0;padding:0}
+#form-accesso .marchio b{color:var(--blu)} #form-accesso .marchio small{color:var(--turchese)}
+#form-accesso label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--testo2)}
+#form-accesso input{border:1px solid var(--bordo);border-radius:9px;padding:9px 11px}
+#form-accesso .btn{justify-content:center;padding:9px}
+.errore{color:var(--rosso);font-size:13px;margin:0}
+.errore:empty{display:none}
+
+@media(max-width:760px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  #nav{position:static;height:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;padding:8px;gap:2px}
+  #nav a{white-space:nowrap;flex:none}
+  #nav .marchio,#nav .piede,#nav .sez,#nav a .v{display:none}
+  #testata,#vista{padding-left:14px;padding-right:14px}
+  #testata{position:static}
+  .g2{grid-template-columns:minmax(0,1fr)}
+  .filtri input[type=search]{min-width:0;flex:1 1 160px}
+  th{position:static}
+}
+</style>
+</head>
+<body data-stato="carico">
+<div id="accesso" hidden>
+  <form id="form-accesso" class="card" autocomplete="on">
+    <div class="marchio"><div class="logo"></div><div><b>Tesoreria</b><small>DiegoOS · i tuoi soldi</small></div></div>
+    <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
+    <button id="login-entra" class="btn prim" type="submit">Entra</button>
+    <p id="login-errore" class="errore" role="alert"></p>
+  </form>
+</div>
+<div id="app" hidden>
+  <nav id="nav"></nav>
+  <main>
+    <header id="testata">
+      <h1 id="titolo">Home</h1><span class="vtag" id="vtag"></span>
+      <div class="segmenti" id="sel-conto"></div>
+      <button id="campanella" data-a="avvisi" title="Avvisi">🔔<b id="conta-avvisi"></b></button>
+      <button class="btn piccolo" data-a="esci" title="Esci dalla Tesoreria">Esci</button>
+    </header>
+    <section id="vista"></section>
+  </main>
+</div>
+<aside id="cassetto" aria-hidden="true"><div class="testa"><h3 id="cassetto-titolo"></h3><button class="btn piccolo" data-a="chiudi">Chiudi ✕</button></div><div class="corpo" id="cassetto-corpo"></div></aside>
+<div id="avviso" role="status"></div>
+
+<script>
+"use strict";
+/* ══════════════ CONFIGURAZIONE E ACCESSO ══════════════ */
+// Per le prove si può dare window.TESORERIA_CONFIG = {url, apikey, token}: con il token si salta l'accesso.
+const CFG = Object.assign({ url: "https://icsafmrkndgdksybagky.supabase.co", apikey: "sb_publishable_qepor5YUws50rdfXIRzV4g_FRHem8Z_" }, window.TESORERIA_CONFIG || {});
+const K_SESSIONE = "tesoreria-sessione", K_RIQUADRI = "tesoreria-riquadri";
+let SESS = null;
+const leggiLS = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+const scriviLS = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+
+function traduciAccesso(j) {
+  const t = String((j && (j.error_description || j.msg || j.message || j.error)) || "");
+  if (/invalid login credentials/i.test(t)) return "Email o password sbagliate.";
+  if (/email not confirmed/i.test(t)) return "L'email non è ancora confermata.";
+  if (/refresh token/i.test(t)) return "La sessione è scaduta: entra di nuovo.";
+  return "Accesso non riuscito" + (t ? ": " + t : ".");
+}
+async function chiediAccesso(tipo, corpo) {
+  let r;
+  try { r = await fetch(`${CFG.url}/auth/v1/token?grant_type=${tipo}`, { method: "POST", headers: { apikey: CFG.apikey, "Content-Type": "application/json" }, body: JSON.stringify(corpo) }); }
+  catch (e) { throw new Error("Non riesco a raggiungere il server: controlla la connessione."); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(traduciAccesso(j));
+  return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600) };
+}
+async function rinnova() {
+  if (!SESS || !SESS.refresh_token) throw new Error("La sessione è scaduta: entra di nuovo.");
+  SESS = await chiediAccesso("refresh_token", { refresh_token: SESS.refresh_token });
+  scriviLS(K_SESSIONE, SESS);
+}
+async function gettone() {
+  if (!SESS) throw new Error("Serve l'accesso.");
+  if (!SESS.fissa && SESS.expires_at && SESS.expires_at - 60 < Date.now() / 1000) {
+    try { await rinnova(); } catch (e) { esci(e.message); throw e; }
+  }
+  return SESS.access_token;
+}
+function messaggioErrore(j, stato) {
+  const t = j && (j.message || j.errore || j.error_description || j.error);
+  if (t && /non autorizzato/.test(t)) return "Questo accesso non può usare la Tesoreria.";
+  if (t) return String(t) + (j.hint && !/^serve_ambito/.test(t) ? " (" + j.hint + ")" : "");
+  return `Il server ha risposto con un errore (${stato}).`;
+}
+async function chiama(percorso, corpo, giro = 0) {
+  let r;
+  const h = { apikey: CFG.apikey, Authorization: "Bearer " + await gettone(), "Content-Type": "application/json", "Content-Profile": "tesoreria", "Accept-Profile": "tesoreria" };
+  try { r = await fetch(CFG.url + percorso, { method: "POST", headers: h, body: JSON.stringify(corpo || {}) }); }
+  catch (e) { throw new Error("Non riesco a raggiungere il server: controlla la connessione."); }
+  const testo = await r.text();
+  let j = null; try { j = testo ? JSON.parse(testo) : null; } catch (e) { }
+  if (r.status === 401 && !giro && SESS && SESS.refresh_token) { try { await rinnova(); } catch (e) { esci(e.message); throw e; } return chiama(percorso, corpo, 1); }
+  if (r.status === 401) { esci("La sessione è scaduta: entra di nuovo."); throw new Error("La sessione è scaduta: entra di nuovo."); }
+  if (!r.ok) { const e = new Error(messaggioErrore(j, r.status)); e.grezzo = (j && j.message) || ""; throw e; }
+  return j;
+}
+const rpc = (nome, corpo) => chiama("/rest/v1/rpc/" + nome, corpo);
+const rpcImposta = (dati) => rpc("imposta", { dati });
+
+function mostraAccesso(errore = "") {
+  $("#app").hidden = true; $("#accesso").hidden = false; chiudiCassetto();
+  $("#login-errore").textContent = errore;
+  document.body.dataset.stato = "accesso";
+}
+function esci(motivo = "") {
+  const s = SESS; SESS = null; D = null; scriviLS(K_SESSIONE, null); CFG.token = null;
+  if (s && s.refresh_token) fetch(`${CFG.url}/auth/v1/logout`, { method: "POST", headers: { apikey: CFG.apikey, Authorization: "Bearer " + s.access_token } }).catch(() => { });
+  mostraAccesso(motivo);
+}
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "form-accesso") return;
+  e.preventDefault();
+  const b = $("#login-entra"); b.disabled = true; $("#login-errore").textContent = "";
+  try {
+    SESS = await chiediAccesso("password", { email: $("#login-email").value.trim(), password: $("#login-password").value });
+    scriviLS(K_SESSIONE, SESS);
+    try { await rpc("rivendica"); }
+    catch (x) { const m = x.message; esci(); return mostraAccesso(/non può usare/.test(m) ? "Questo accesso non è autorizzato per la Tesoreria." : m); }
+    $("#login-password").value = "";
+    await entra();
+  } catch (x) { mostraAccesso(x.message); }
+  finally { b.disabled = false; }
+});
+async function entra() {
+  $("#accesso").hidden = true; $("#app").hidden = false;
+  document.body.dataset.stato = "carico";
+  try { await ricarica(); }
+  catch (e) {
+    if (!SESS) return;
+    $("#vista").innerHTML = `<div class="card vuoto"><div class="grande">⚠</div><b>Non riesco a leggere i dati.</b><br>${esc(e.message)}<br><button class="btn prim" style="margin-top:12px" data-a="riprova">Riprova</button></div>`;
+    document.body.dataset.stato = "pronto";
+  }
+}
+
+/* ══════════════ FORMATI ══════════════ */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function fmtE(c, segno = true) { const s = (Math.abs(c) / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }); return (c < 0 ? "−" : segno && c > 0 ? "+" : "") + s; }
+function fmt0(c) { return (c < 0 ? "−" : "") + Math.round(Math.abs(c) / 100).toLocaleString("it-IT", { useGrouping: "always" }) + " €"; }
+const euroCampo = (c) => c == null ? "" : (c / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
+function euroDa(s) { const t = String(s).replace(/\s|€/g, "").replace(/\./g, "").replace(",", ".").replace("−", "-"); if (t === "" || !/^-?\d*(\.\d{0,2})?$/.test(t)) return NaN; return Math.round(Number(t) * 100); }
+const GG = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+function fmtD(iso, anno) { const d = new Date(iso + "T12:00:00"); return d.toLocaleDateString("it-IT", anno ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" }); }
+const dow = (iso) => new Date(iso + "T12:00:00").getDay();
+function piu(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoDi(d); }
+const isoDi = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function finemese(iso) { const d = new Date(iso.slice(0, 7) + "-01T12:00:00"); d.setMonth(d.getMonth() + 1); d.setDate(0); return isoDi(d); }
+function addMesi(m, n) { let [a, b] = m.split("-").map(Number); b += n; a += Math.floor((b - 1) / 12); b = ((b - 1) % 12 + 12) % 12 + 1; return `${a}-${String(b).padStart(2, "0")}`; }
+const nomeMese = (m) => MESI[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
+const meseBreve = (m) => MESI[+m.slice(5, 7) - 1].slice(0, 3) + " " + m.slice(2, 4);
+const giornoLungo = (d) => `${GG[dow(d)]} ${fmtD(d)}`;
+const maiusc = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const ggTra = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+const dataRoma = (ts) => new Date(ts).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+const oraRoma = (ts) => new Date(ts).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" });
+const quando = (ts) => { if (!ts) return "—"; const d = dataRoma(ts); return (d === OGGI ? "oggi" : d === piu(OGGI, -1) ? "ieri" : fmtD(d, d.slice(0, 4) !== OGGI.slice(0, 4))) + " " + oraRoma(ts); };
+const opts = (l, s) => l.map((v) => `<option value="${esc(v)}"${v === s ? " selected" : ""}>${esc(v)}</option>`).join("");
+
+/* Nature: le sezioni dell'Excel di Diego */
+const NATURE = ["Entrata", "Fissa", "Variabile", "Finanziaria", "Tasse", "Carta", "Giroconto"];
+const NAT = { Entrata: ["entrata", "#5a8f00", "Entrate"], Fissa: ["fissa", "#14171d", "Fisse"], Variabile: ["variabile", "#e09a00", "Variabili"], Finanziaria: ["finanziaria", "#7a6fd6", "Finanziarie"],
+  Tasse: ["tasse", "#d03b3b", "Tasse"], Carta: ["carta", "#3987e5", "Carte"], Giroconto: ["giroconto", "#a3a69e", "Giroconti"], "": ["vuota", "#b4b7ae", "Da classificare"] };
+const ORDINE_NAT = ["Entrata", "Fissa", "Variabile", "Finanziaria", "Tasse", "Carta", ""];
+const nat = (n) => NAT[n || ""] || ["fissa", "#8a8d93", n];
+const chipNat = (n) => `<span class="chip nat n-${nat(n)[0]}">${n ? esc(n) : "da classificare"}</span>`;
+const TIPI_ENTRATA = [["Lavoro", "Lavoro (tassata)"], ["Vendite usato", "Vendite usato"], ["Varie", "Varie"]];
+const PALETTE = ["#14171d", "#5a8f00", "#a6e22e", "#3987e5", "#e09a00", "#7a6fd6", "#d55181", "#8a8d93", "#cfe8a0", "#9ec3f0", "#d9dcd6"];
+
+/* ══════════════ DATI (tutto da tesoreria.dati) ══════════════ */
+let D = null, OGGI = "", INIZIO = "", CONTO = {}, CB = [], CARTE = [], MOV = [], MID = {}, CONTA = [], DOPO = {}, G = [], GI = {};
+function costruisci() {
+  OGGI = D.oggi; INIZIO = D.config.data_inizio;
+  CONTO = {}; D.conti.forEach((c) => CONTO[c.id] = c);
+  CB = D.conti.filter((c) => c.tipo !== "carta" && c.attivo);            // conti con saldo (le carte a mano no)
+  CARTE = D.conti.filter((c) => c.tipo === "carta");
+  const ids = new Set(CB.map((c) => c.id));
+  MOV = D.movimenti.filter((m) => ids.has(m.conto));
+  MID = {}; D.movimenti.forEach((m) => MID[m.id] = m);
+  // contano nel saldo: come _saldo_app (tutto tranne gli scartati e quelli ancora in attesa in banca)
+  CONTA = MOV.filter((m) => m.stato !== "scartato" && !m.in_attesa);
+  DOPO = {}; G = []; GI = {};
+  const s = {}; CB.forEach((c) => s[c.id] = c.apertura_cent || 0);
+  let ultimo = CONTA.length && CONTA[CONTA.length - 1].data > OGGI ? CONTA[CONTA.length - 1].data : OGGI;
+  if (ultimo < piu(INIZIO, -1)) ultimo = piu(INIZIO, -1);
+  let i = 0;
+  for (let d = piu(INIZIO, -1); d <= ultimo; d = piu(d, 1)) {
+    while (i < CONTA.length && CONTA[i].data <= d) { const m = CONTA[i++]; s[m.conto] += m.cent; DOPO[m.id] = s[m.conto]; }
+    const g = { d, saldo: { ...s }, tot: CB.reduce((t, c) => t + s[c.id], 0) };
+    GI[d] = G.length; G.push(g);
+  }
+  if (S.conto !== "tutti" && !CB.some((c) => c.id === S.conto)) S.conto = "tutti";
+}
+const giorno = (d) => G[Math.max(0, Math.min(G.length - 1, d < G[0].d ? 0 : (GI[d] ?? G.length - 1)))];
+const val = (g, c = S.conto) => c === "tutti" ? g.tot : g.saldo[c];
+const contiSel = () => S.conto === "tutti" ? CB : CB.filter((c) => c.id === S.conto);
+const nelConto = (m) => S.conto === "tutti" || m.conto === S.conto || (m.coppia && lato(m) && lato(m).conto === S.conto);
+const lato = (m) => m.coppia ? D.movimenti.find((x) => x.coppia === m.coppia && x.id !== m.id) : null;
+const nomeConto = (id) => CONTO[id] ? CONTO[id].nome : "?";
+const chipConto = (id) => { const c = CONTO[id] || { nome: "?", colore: "#8a8d93" }; return `<span class="chip cnt"><i class="pallino" style="background:${esc(c.colore)}"></i>${esc(c.nome)}</span>`; };
+const giroconto = (m) => m.natura === "Giroconto" || !!m.coppia;
+const titoloMov = (m) => m.nome || m.beneficiario || m.descr || "Movimento";
+const dettaglioMov = (m) => m.descr && norm(m.descr) !== norm(titoloMov(m)) ? m.descr : "";
+const categorie = () => D.categorie.filter((c) => c !== "Giroconto");
+const carteDi = (contoId) => CARTE.filter((k) => k.conto_addebito === contoId);
+const statoChip = (m) => m.in_attesa ? '<span class="chip stima" title="In attesa in banca: entra nel saldo quando è contabilizzato">in attesa</span>'
+  : m.stato === "inbox" ? '<span class="chip stima">da confermare</span>' : '<span class="chip sicura" title="Confermato da te">✓ vero</span>';
+const giornoPrima = () => piu(INIZIO, -1);
+
+/* periodo da una scelta rapida */
+function periodoRapido(r) {
+  const m0 = OGGI.slice(0, 7);
+  let dal, al, nome;
+  if (r === "m1") { const m = addMesi(m0, -1); dal = m + "-01"; al = finemese(dal); nome = nomeMese(m); }
+  else if (r === "3m") { dal = addMesi(m0, -2) + "-01"; al = OGGI; nome = "gli ultimi 3 mesi"; }
+  else if (r === "tutto") { dal = INIZIO; al = OGGI; nome = "dal " + fmtD(INIZIO, true); }
+  else { dal = m0 + "-01"; al = OGGI; nome = nomeMese(m0); }
+  if (dal < INIZIO) dal = INIZIO;
+  if (al < dal) al = dal;
+  return { dal, al, nome };
+}
+const RAPIDI = [["m0", "Questo mese"], ["m1", "Mese scorso"], ["3m", "Ultimi 3 mesi"], ["tutto", "Da inizio"]];
+
+/* ══════════════ STATO DELLA PAGINA ══════════════ */
+const S = { pagina: "home", conto: "tutti", cassetto: null, focus: null, occupato: false, annullaFn: null,
+  layout: {}, pin: {}, range: {}, torta: "nat",
+  vistaInbox: "gruppi", inbAperto: false, sel: {}, spunta: {}, nuovaCat: null, attesa: null,
+  m: { vista: "elenco", rapido: "m0", dal: "", al: "", data: "", descr: "", nat: "", cat: "", imp: "", stato: "" },
+  t: { vista: "elenco", passo: "mese", rapido: "m0", dal: "", al: "", nat: "", cat: "", q: "", stato: "" },
+  cassaDal: "inizio", vuoti: true, movCambio: null };
+(() => { const x = leggiLS(K_RIQUADRI); if (x) Object.assign(S, { layout: x.layout || {}, pin: x.pin || {}, range: x.range || {} }); })();
+const salvaLayout = () => scriviLS(K_RIQUADRI, { layout: S.layout, pin: S.pin, range: S.range });
+
+/* ══════════════ AZIONI SUL DATABASE ══════════════ */
+async function ricarica() {
+  document.body.dataset.stato = "carico";
+  D = await rpc("dati");
+  costruisci();
+  render();
+  document.body.dataset.stato = "pronto";
+}
+// fa(): chiama il database, ricarica e mostra il messaggio (con Annulla quando si può)
+async function fa(fn) {
+  if (S.occupato) return;
+  S.occupato = true; document.body.dataset.stato = "carico";
+  try {
+    const r = await fn();
+    await ricarica();
+    if (r && r.msg) avviso(r.msg, r.annulla);
+  } catch (e) {
+    if (!SESS) return;
+    render(); avviso(esc(e.message), null, true);
+  } finally { S.occupato = false; if (SESS) document.body.dataset.stato = "pronto"; }
+}
+const annullaOp = (op) => async () => { const r = await rpc("annulla", { op }); return { msg: `Annullato: «${esc(r.testo)}»` }; };
+
+let tAvv;
+function avviso(html, annulla, errore) {
+  const a = $("#avviso");
+  S.annullaFn = annulla || null;
+  a.innerHTML = `<span>${html}</span>${annulla ? '<button data-a="annulla-avviso">Annulla</button>' : ""}`;
+  a.classList.toggle("errore", !!errore);
+  a.classList.add("visibile");
+  clearTimeout(tAvv); tAvv = setTimeout(() => a.classList.remove("visibile"), errore ? 9000 : 7000);
+}
+
+/* ══════════════ GRAFICI ══════════════ */
+const grafici = [];
+function distruggi() { while (grafici.length) grafici.pop().destroy(); }
+function grafico(id, cfg) {
+  const el = document.getElementById(id); if (!el) return null;
+  if (!window.Chart) { el.parentElement.innerHTML = '<div class="vuoto">Il grafico ha bisogno della connessione per caricarsi.</div>'; return null; }
+  const g = new Chart(el, cfg); grafici.push(g); return g;
+}
+const pluginOggi = { id: "oggi", afterDraw(c) {
+  const i = c.options.plugins.oggi && c.options.plugins.oggi.indice; if (i == null || i < 0) return;
+  const x = c.scales.x.getPixelForValue(i), { top, bottom } = c.chartArea, ctx = c.ctx;
+  ctx.save(); ctx.strokeStyle = "#e09a00"; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+  ctx.fillStyle = "#93600f"; ctx.font = "600 11px Inter, sans-serif"; const dx = x + 34 > c.chartArea.right; ctx.textAlign = dx ? "right" : "left"; ctx.fillText("oggi", dx ? x - 4 : x + 4, top + 12); ctx.restore(); } };
+const asseE = (v) => Math.round(v).toLocaleString("it-IT", { useGrouping: "always" });
+function opzBase() {
+  return { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { position: "bottom", labels: { boxWidth: 10, usePointStyle: true, font: { family: "Inter" } } },
+      tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtE(Math.round(c.raw * 100), false)}` } } },
+    scales: { y: { ticks: { callback: asseE }, grid: { color: "#eef2f5" } }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 14 } } } };
+}
+// g: [{d, saldo:{id:cent}, tot}] · fut: indice da cui la linea è tratteggiata (attesi)
+function cfgSaldo(g, { fut = -1, clic = true } = {}) {
+  const io = g.findIndex((x) => x.d === OGGI), ds = [];
+  const linea = (label, data, color, w, extra = {}) => Object.assign({ type: "line", label, data, borderColor: color, backgroundColor: color, borderWidth: w, pointRadius: 0, pointHitRadius: 6, stepped: true,
+    segment: { borderDash: (c) => fut >= 0 && c.p0DataIndex >= fut ? [5, 4] : undefined } }, extra);
+  if (S.conto === "tutti") {
+    if (CB.length > 1) ds.push(linea("Totale", g.map((x) => x.tot / 100), "#14171d", 3));
+    CB.forEach((c) => ds.push(linea(c.nome, g.map((x) => x.saldo[c.id] / 100), c.colore, 1.6)));
+    CB.filter((c) => c.soglia_cent > 0).forEach((c) => ds.push({ type: "line", label: "Soglia " + c.nome, data: g.map(() => c.soglia_cent / 100), borderColor: c.colore + "88", borderDash: [2, 3], borderWidth: 1, pointRadius: 0 }));
+  } else {
+    const c = CONTO[S.conto];
+    ds.push(linea(c.nome, g.map((x) => x.saldo[c.id] / 100), "#14171d", 3, c.soglia_cent > 0 ? { fill: { target: { value: c.soglia_cent / 100 }, below: "rgba(208,59,59,.18)", above: "rgba(90,143,0,.07)" } } : {}));
+    if (c.soglia_cent > 0) ds.push({ type: "line", label: "Soglia", data: g.map(() => c.soglia_cent / 100), borderColor: "#d03b3b", borderDash: [4, 4], borderWidth: 1.2, pointRadius: 0 });
+  }
+  const o = opzBase(); o.plugins.oggi = { indice: io };
+  o.plugins.tooltip.callbacks.title = (it) => giornoLungo(g[it[0].dataIndex].d);
+  if (clic) o.onClick = (e, el, ch) => { const p = ch.getElementsAtEventForMode(e, "index", { intersect: false }, false); if (p.length) vaiGiorno(g[p[0].index].d); };
+  return { data: { labels: g.map((x) => fmtD(x.d)), datasets: ds }, options: o, plugins: [pluginOggi] };
+}
+function cfgMesi(mesi, { legenda = true } = {}) {
+  const per = {};
+  for (const m of CONTA) {
+    const k = m.data.slice(0, 7); if (!mesi.includes(k) || giroconto(m) || (S.conto !== "tutti" && m.conto !== S.conto)) continue;
+    const n = m.natura || ""; per[n] = per[n] || {}; per[n][k] = (per[n][k] || 0) + m.cent;
+  }
+  const fineM = (k) => val(giorno(finemese(k + "-01") < OGGI ? finemese(k + "-01") : OGGI));
+  const ds = ORDINE_NAT.filter((n) => per[n]).map((n) => ({ type: "bar", label: nat(n)[2], data: mesi.map((k) => (per[n][k] || 0) / 100), backgroundColor: nat(n)[1], stack: "s", borderRadius: 3, maxBarThickness: 46, order: 2 }));
+  ds.push({ type: "line", label: "Saldo a fine mese", data: mesi.map((k) => fineM(k) / 100), borderColor: "#525760", backgroundColor: "#525760", borderDash: [5, 4], borderWidth: 2, pointRadius: 3, yAxisID: "y1", order: 1 });
+  const o = opzBase();
+  o.plugins.legend.display = legenda;
+  o.scales.x.stacked = true; o.scales.y.stacked = true;
+  o.scales.y.title = { display: legenda, text: "entrate e uscite", color: "#8a8d93", font: { size: 11 } };
+  o.scales.y1 = { position: "right", grid: { display: false }, ticks: { callback: asseE }, title: { display: legenda, text: "saldo a fine mese", color: "#525760", font: { size: 11 } } };
+  o.plugins.tooltip.callbacks.label = (it) => `${it.dataset.label}: ${fmtE(Math.round(it.raw * 100), it.dataset.type !== "line")}`;
+  o.plugins.tooltip.callbacks.title = (it) => nomeMese(mesi[it[0].dataIndex]) + (mesi[it[0].dataIndex] === OGGI.slice(0, 7) ? " · fino a oggi" : "");
+  o.plugins.tooltip.callbacks.footer = (it) => { const n = it.filter((x) => x.dataset.type !== "line").reduce((s, x) => s + x.raw, 0); return "Netto del mese: " + fmtE(Math.round(n * 100)); };
+  o.plugins.tooltip.filter = (x) => x.raw !== 0;
+  o.onClick = () => { S.t.vista = "tabella"; S.t.passo = "mese"; location.hash = "#tutto"; };
+  return { type: "bar", data: { labels: mesi.map(meseBreve), datasets: ds }, options: o };
+}
+function vaiGiorno(d) { S.focus = d; if (d < INIZIO) return; if (S.pagina !== "cassa") location.hash = "#cassa"; else render(); }
+
+/* ══════════════ GUSCIO ══════════════ */
+const PAGINE = {
+  home: ["Home", "v0.1", "◧"], tutto: ["Tutto: storico e andamento", "v0.1 · la parte previsionale arriva nella v0.3", "▤"], inbox: ["Inbox · da Lunch Flow", "v0.1", "⇩"],
+  movimenti: ["Movimenti", "v0.1", "≡"], cassa: ["Cassa giorno per giorno", "v0.1 movimenti veri · previsione dalla v0.3", "↧"], previsti: ["Previsti e ricorrenze", "v0.3", "◌"],
+  carte: ["Carte di credito", "v0.1 saldo a mano", "▭"], piano: ["Piano 12 mesi", "v0.3", "↗"], budget: ["Budget e obiettivi", "v0.4", "€"],
+  scenari: ["Scenari", "v0.4", "⇄"], assistente: ["Assistente IA", "v0.4", "✦"], controllo: ["Controllo e storico", "v0.1", "✓"], impostazioni: ["Impostazioni", "v0.1", "⚙"],
+};
+const PRONTE = ["home", "tutto", "inbox", "movimenti", "cassa", "carte", "controllo", "impostazioni"];
+const MENU = ["home", "tutto", "inbox", "movimenti", "|Previsione", "cassa", "previsti", "carte", "piano", "|Analisi", "budget", "scenari", "assistente", "controllo", "impostazioni"];
+const VERS = (p) => PAGINE[p][1].split(" ")[0];
+function render() {
+  if (!D) return;
+  distruggi();
+  const p = S.pagina, nInbox = MOV.filter((m) => m.stato === "inbox").length;
+  $("#nav").innerHTML = `<div class="marchio"><div class="logo"></div><div><b>Tesoreria</b><small>DiegoOS · i tuoi soldi</small></div></div>`
+    + MENU.map((x) => x[0] === "|" ? `<div class="sez">${x.slice(1)}</div>`
+      : `<a href="#${x}" data-p="${x}" class="${x === p ? "attivo" : ""}${PRONTE.includes(x) ? "" : " dopo"}"><span class="ic">${PAGINE[x][2]}</span>${esc(PAGINE[x][0].split(":")[0].split(" ·")[0])}${x === "inbox" && nInbox ? ` <span class="conta">${nInbox}</span>` : ""}<span class="v">${VERS(x)}</span></a>`).join("")
+    + `<div class="piede">Movimenti veri dal ${fmtD(INIZIO, true)}.<br>Oggi: ${giornoLungo(OGGI)}.<br>Le etichette v0.x dicono in quale versione arriva la pagina.</div>`;
+  $("#titolo").textContent = PAGINE[p][0]; $("#vtag").textContent = PAGINE[p][1];
+  $("#sel-conto").innerHTML = [["tutti", "Tutti i conti"], ...CB.map((c) => [c.id, c.nome])].map(([v, n]) => `<button class="${S.conto === v ? "attivo" : ""}" data-a="conto" data-v="${v}">${esc(n)}</button>`).join("");
+  $("#sel-conto").hidden = CB.length < 2 || !PRONTE.includes(p) || p === "impostazioni";
+  $("#conta-avvisi").textContent = avvisi().filter((a) => a.conta).length || "";
+  const { html, dopo } = PRONTE.includes(p) ? VISTE[p]() : vistaDopo(p);
+  $("#vista").innerHTML = html;
+  if (dopo) dopo();
+  if (S.cassetto) riapriCassetto();
+}
+function vistaDopo(p) {
+  return { html: `<div class="card vuoto"><div class="grande">${PAGINE[p][2]}</div><b>${esc(PAGINE[p][0])}</b><br>Arriva nella ${esc(VERS(p))}.<br>Nella v0.1 ci sono i movimenti veri: li vedi tutti in <a href="#tutto">Tutto</a>.</div>` };
+}
+
+/* ══════════════ RIQUADRI: spostabili, fissabili, con il loro periodo ══════════════ */
+const RANGE = {
+  kpi: { def: "m0", opts: [["m0", "Questo mese"], ["m1", "Mese scorso"], ["3m", "3 mesi"]] },
+  saldo: { def: "tutto", opts: [["30", "30 giorni"], ["90", "3 mesi"], ["tutto", "Da inizio"]] },
+  mesi: { def: "6", opts: [["3", "3 mesi"], ["6", "6 mesi"], ["12", "12 mesi"]] },
+  torta: { def: "m0", opts: [["m0", "Questo mese"], ["m1", "Mese scorso"], ["3m", "3 mesi"]] },
+  csaldo: { def: "tutto", opts: [] }, cmesi: { def: "6", opts: [["3", "3 mesi"], ["6", "6 mesi"], ["12", "12 mesi"]] },
+};
+const LAYOUT0 = { home: ["kpi", "saldo", "avvisi", "mesi", "conti", "torta"], cassa: ["csaldo", "cmesi"] };
+const rng = (pag, id) => { const v = S.range[pag + ":" + id]; return v != null ? String(v) : RANGE[id].def; };
+function ordineRiquadri(pag, ids) {
+  const l = (S.layout[pag] || LAYOUT0[pag]).filter((x) => ids.includes(x));
+  ids.forEach((x) => { if (!l.includes(x)) l.push(x); });
+  return l.filter((x) => S.pin[pag + ":" + x]).concat(l.filter((x) => !S.pin[pag + ":" + x]));
+}
+function cruscotto(pag, W) {
+  const ids = ordineRiquadri(pag, Object.keys(W));
+  const html = `<div class="cruscotto" data-pag="${pag}">${ids.map((id) => {
+    const w = W[id], k = pag + ":" + id, pin = !!S.pin[k];
+    const per = w.range && RANGE[id].opts.length ? `<span class="segmenti mini">${RANGE[id].opts.map(([v, n]) => `<button class="${rng(pag, id) === v ? "attivo" : ""}" data-a="range" data-w="${k}" data-v="${v}">${n}</button>`).join("")}</span>` : "";
+    return `<div class="card widget span${w.span || 1}${w.piatto ? " piatto" : ""}${pin ? " fissato" : ""}" data-w="${id}" data-pag="${pag}">
+      <div class="w-testa"><span class="w-maniglia" title="Tienilo premuto e trascina per spostare il riquadro">⠿</span><h3>${w.titolo}</h3>${w.azioni || ""}${per}<button class="w-pin${pin ? " on" : ""}" data-a="pin" data-w="${k}" title="${pin ? "Fissato in alto: tocca per sbloccarlo" : "Fissa in alto"}">📌</button></div>
+      ${w.sotto ? `<div class="sotto">${w.sotto}</div>` : ""}${w.corpo}</div>`;
+  }).join("")}</div>`;
+  return { html, dopo: () => ids.forEach((id) => W[id].dopo && W[id].dopo()) };
+}
+
+/* ══════════════ AVVISI: solo nella campanella e nel riquadro della Home ══════════════ */
+function avvisi() {
+  const L = [], ok = (id) => S.conto === "tutti" || id === S.conto;
+  for (const c of CB.filter((c) => ok(c.id))) {
+    if (c.lf_id != null && !c.quadra) L.push({ ord: 1, liv: "ko", ico: "⚠", conta: true, testo: `${esc(c.nome)}: i numeri non tornano con la banca`,
+      sotto: `Saldo nell'app <b class="num">${fmtE(c.saldo_app, false)}</b> · saldo della banca ${c.saldo_banca == null ? "non ancora letto" : `<b class="num">${fmtE(c.saldo_banca, false)}</b>`}${c.apertura_cent == null ? " · il saldo di partenza non è ancora calcolato: serve un caricamento completo" : ""}. Finché non tornano, su questo conto non si conferma niente.`,
+      az: `<button class="btn piccolo" data-a="vai" data-v="inbox">Apri Inbox</button><button class="btn piccolo" data-a="vai" data-v="controllo">Controllo</button>` });
+    if (c.soglia_cent > 0 && c.saldo_app < c.soglia_cent) L.push({ ord: 2, liv: "ko", ico: "▼", conta: true, testo: `${esc(c.nome)} sotto la soglia di ${fmtE(c.soglia_cent, false)}`,
+      sotto: `Oggi è a <b class="num">${fmtE(c.saldo_app, false)}</b>, ${fmtE(c.soglia_cent - c.saldo_app, false)} sotto la soglia.`, az: `<button class="btn piccolo" data-a="vai-giorno" data-d="${OGGI}">Vedi nella cassa</button>` });
+    if (c.lf_id != null && c.apertura_cent != null && !c.apertura_verificata) L.push({ ord: 5, liv: "ambra", ico: "◌", conta: true, testo: `${esc(c.nome)}: saldo di partenza da verificare`,
+      sotto: `${fmtE(c.apertura_cent, false)} al ${fmtD(giornoPrima(), true)}: confrontalo con l'estratto conto. Finché non lo verifichi, il semaforo del conto resta grigio.`, az: `<button class="btn piccolo" data-a="vai" data-v="impostazioni">Verifica in Impostazioni</button>` });
+  }
+  const inb = MOV.filter((m) => m.stato === "inbox" && nelConto(m));
+  if (inb.length) {
+    const sic = inb.filter((m) => ["sicura", "abbinata", "giroconto"].includes(m.badge)).length, dop = inb.filter((m) => m.badge === "doppione").length;
+    L.push({ ord: 3, liv: "info", ico: "⇩", conta: true, testo: `${inb.length} ${inb.length === 1 ? "movimento" : "movimenti"} da confermare`,
+      sotto: `${sic} sicuri, ${inb.length - sic - dop} da guardare${dop ? `, ${dop} ${dop === 1 ? "possibile doppione" : "possibili doppioni"}` : ""}`, az: `<button class="btn piccolo prim" data-a="vai" data-v="inbox">Apri Inbox</button>` });
+  }
+  const sy = D.sincronizzazioni, okOggi = sy.some((x) => x.esito === "ok" && x.fine && dataRoma(x.fine) === OGGI), ult = sy[0];
+  if (!okOggi) {
+    const oggiSi = ult && dataRoma(ult.inizio) === OGGI;
+    L.push({ ord: 4, liv: "ambra", ico: "⟳", conta: true, testo: oggiSi ? `Il caricamento di oggi da Lunch Flow è «${esc(ult.esito)}»` : "Oggi Lunch Flow non ha ancora caricato niente",
+      sotto: ult ? `Ultimo caricamento ${quando(ult.inizio)} · esito ${esc(ult.esito)}${ult.esito === "ok" ? "" : ": i saldi potrebbero non essere aggiornati"}.` : "Nessun caricamento ancora.",
+      az: `<button class="btn piccolo prim" data-a="sincronizza">Aggiorna ora</button>` });
+  }
+  if (!L.length) L.push({ ord: 9, liv: "ok", ico: "✓", conta: false, testo: "Tutto in ordine", sotto: "Inbox vuota, i numeri tornano con la banca, nessun conto sotto soglia.", az: "" });
+  return L.sort((a, b) => a.ord - b.ord);
+}
+function listaAvvisi(L, max = 99) {
+  const html = L.slice(0, max).map((a) => `<div class="avv ${a.liv}"><span class="ico">${a.ico}</span><div class="t"><b>${a.testo}</b><span>${a.sotto}</span>${a.az ? `<div class="az">${a.az}</div>` : ""}</div></div>`).join("");
+  return html + (L.length > max ? `<button class="btn piccolo" style="margin-top:8px" data-a="avvisi">Vedi tutti gli avvisi (${L.length})</button>` : "");
+}
+function cassettoAvvisi() {
+  S.cassetto = { tipo: "avvisi" };
+  apriCassetto("Avvisi", `<p class="formula">Restano qui finché non li risolvi. Il numero sulla campanella conta quelli da fare.</p>${listaAvvisi(avvisi())}`);
+}
+
+/* ══════════════ HOME ══════════════ */
+function speseTra(dal, al, chiave) {
+  const per = {};
+  for (const m of CONTA) if (m.data >= dal && m.data <= al && m.cent < 0 && !giroconto(m) && (S.conto === "tutti" || m.conto === S.conto)) {
+    const k = chiave === "nat" ? nat(m.natura)[2] : (m.categoria || "Da classificare"); per[k] = (per[k] || 0) - m.cent;
+  }
+  return per;
+}
+function flussi(dal, al) {
+  let ent = 0, usc = 0;
+  for (const m of CONTA) if (m.data >= dal && m.data <= al && !giroconto(m) && (S.conto === "tutti" || m.conto === S.conto)) { if (m.cent > 0) ent += m.cent; else usc += m.cent; }
+  return { ent, usc };
+}
+const coloreTorta = (nome, i) => S.torta === "nat" ? (Object.values(NAT).find((x) => x[2] === nome) || [0, "#8a8d93"])[1] : PALETTE[i % PALETTE.length];
+function mesiFino(n) { const out = [], m1 = OGGI.slice(0, 7); let m = addMesi(m1, -(n - 1)); if (m < INIZIO.slice(0, 7)) m = INIZIO.slice(0, 7); for (; m <= m1; m = addMesi(m, 1)) out.push(m); return out; }
+function vistaHome() {
+  const P = "home", go = giorno(OGGI), cs = contiSel();
+  const pK = periodoRapido(rng(P, "kpi")), fK = flussi(pK.dal, pK.al);
+  const gK = G.filter((x) => x.d >= pK.dal && x.d <= pK.al), mn = gK.reduce((a, x) => !a || val(x) < val(a) ? x : a, null);
+  const inb = MOV.filter((m) => m.stato === "inbox" && !m.in_attesa && nelConto(m) && m.stato !== "scartato");
+  const rS = rng(P, "saldo"), dalS = rS === "tutto" ? G[0].d : piu(OGGI, -(+rS)), gS = G.filter((x) => x.d >= dalS && x.d <= OGGI);
+  const mesi = mesiFino(+rng(P, "mesi"));
+  const pT = periodoRapido(rng(P, "torta")), torta = Object.entries(speseTra(pT.dal, pT.al, S.torta)).sort((a, b) => b[1] - a[1]);
+  const prossimi = attesiCarte().filter((a) => a.data > OGGI && a.data <= piu(OGGI, 45));
+  const W = {
+    kpi: { span: 3, piatto: true, titolo: "Numeri chiave", range: true, corpo: `<div class="griglia g4">
+      <div class="card kpi"><div class="etichetta">Liquidità oggi · ${S.conto === "tutti" ? "tutti i conti" : esc(CONTO[S.conto].nome)}</div><div class="valore num">${fmt0(val(go))}</div><div class="nota">${cs.map((c) => `${esc(c.nome)} ${fmtE(go.saldo[c.id], false)}`).join(" · ")}</div></div>
+      <div class="card kpi"><div class="etichetta">Entrate · ${esc(pK.nome)}</div><div class="valore num pos">${fmt0(fK.ent)}</div><div class="nota">giroconti esclusi · da confermare compresi</div></div>
+      <div class="card kpi"><div class="etichetta">Uscite · ${esc(pK.nome)}</div><div class="valore num">${fmt0(-fK.usc)}</div><div class="nota">netto ${fmtE(fK.ent + fK.usc)} · giroconti esclusi</div></div>
+      <div class="card kpi ${mn && cs.some((c) => c.soglia_cent > 0 && mn.saldo[c.id] < c.soglia_cent) ? "allarme" : ""}"><div class="etichetta">Punto più basso · ${esc(pK.nome)}</div><div class="valore num">${mn ? fmt0(val(mn)) : "–"}</div><div class="nota">${mn ? giornoLungo(mn.d) : ""}</div></div>
+      <div class="card kpi"><div class="etichetta">Da confermare in Inbox</div><div class="valore num">${inb.length}</div><div class="nota">${inb.length ? "netto " + fmtE(inb.reduce((s, m) => s + m.cent, 0)) + " · già nel saldo, come in banca" : "niente in sospeso"}</div></div>
+    </div>` },
+    saldo: { span: 2, titolo: "Saldo giorno per giorno", range: true, azioni: `<button class="btn piccolo" data-a="vai" data-v="cassa">Apri la cassa →</button>`,
+      sotto: `Dal ${fmtD(gS[0].d)} a oggi · ${S.conto === "tutti" ? "un colore per conto, nero il totale" : esc(CONTO[S.conto].nome)} · tocca un giorno per vederlo nella cassa`,
+      corpo: `<div class="grafico alto"><canvas id="g-home"></canvas></div>`, dopo: () => grafico("g-home", cfgSaldo(gS)) },
+    avvisi: { span: 1, titolo: `Avvisi ${(() => { const n = avvisi().filter((a) => a.conta).length; return n ? `<span class="chip guardare">${n}</span>` : ""; })()}`, sotto: "Le cose da fare, in ordine di urgenza · tutti nella campanella in alto", corpo: listaAvvisi(avvisi(), 4) },
+    mesi: { span: 2, titolo: "Entrate e uscite mese per mese", range: true, azioni: `<button class="btn piccolo" data-a="tutto-mesi">Tabella →</button>`,
+      sotto: "Uscite per natura · giroconti esclusi · linea: saldo a fine mese · questo mese fino a oggi",
+      corpo: `<div class="grafico"><canvas id="g-mesi"></canvas></div>`, dopo: () => grafico("g-mesi", cfgMesi(mesi)) },
+    conti: { span: 1, titolo: "Quanto hai in banca, per conto", sotto: "Saldo nell'app (con i movimenti da confermare) e saldo letto dalla banca", corpo: `
+      <div class="tabella-box"><table><thead><tr><th>Conto</th><th class="n">App</th><th class="n">Banca</th><th title="I numeri dell'app tornano con la banca?">Torna?</th></tr></thead><tbody>
+      ${cs.map((c) => `<tr class="clic" data-a="conto" data-v="${c.id}"><td>${chipConto(c.id)}${c.soglia_cent > 0 ? `<br><span class="tag">soglia ${fmtE(c.soglia_cent, false)}</span>` : ""}</td><td class="n num ${c.soglia_cent > 0 && c.saldo_app < c.soglia_cent ? "neg" : ""}">${fmtE(c.saldo_app, false)}</td>
+        <td class="n num">${c.saldo_banca == null ? '<span class="tag">non letto</span>' : fmtE(c.saldo_banca, false)}${c.saldo_banca_data && c.saldo_banca_data !== OGGI ? `<br><span class="tag">al ${fmtD(c.saldo_banca_data)}</span>` : ""}</td>
+        <td>${c.lf_id == null ? '<span class="tag">a mano</span>' : c.quadra ? '<span class="chip sicura" title="I numeri tornano con la banca">✓ sì</span>' : '<span class="chip guardare" title="I numeri non tornano con la banca">✕ no</span>'}</td></tr>`).join("")}
+      ${cs.length > 1 ? `<tr class="tot"><td>Totale</td><td class="n num">${fmtE(go.tot, false)}</td><td></td><td></td></tr>` : ""}</tbody></table></div>
+      ${CARTE.length ? `<div class="sotto" style="margin:12px 0 6px">Carte di credito · prossimo addebito scritto da te</div>${prossimi.length ? prossimi.map((a) => `<div class="campo"><span>${esc(a.nome)} · ${fmtD(a.data)}</span><span class="num">${fmtE(a.cent)}</span></div>`).join("") : '<span class="tag">Nessun addebito scritto per i prossimi 45 giorni · <a href="#carte">Carte</a></span>'}` : ""}` },
+    torta: { span: 1, titolo: "Dove vanno i soldi", range: true, sotto: `${maiusc(pT.nome)} · uscite, giroconti esclusi`, corpo: torta.length ? `
+      <div class="segmenti mini" style="margin-bottom:10px">${[["nat", "Per natura"], ["cat", "Per categoria"]].map(([v, n]) => `<button class="${S.torta === v ? "attivo" : ""}" data-a="torta" data-v="${v}">${n}</button>`).join("")}</div>
+      <div class="griglia" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"><div class="grafico basso"><canvas id="g-cat"></canvas></div>
+      <div>${torta.map(([c, v], i) => `<div class="campo"><span><i class="pallino" style="background:${coloreTorta(c, i)}"></i>${esc(c)}</span><span class="num">${fmtE(v, false)}</span></div>`).join("")}</div></div>` : '<div class="vuoto">Nessuna uscita in questo periodo.</div>',
+      dopo: () => torta.length && grafico("g-cat", { type: "doughnut", data: { labels: torta.map((x) => x[0]), datasets: [{ data: torta.map((x) => x[1] / 100), backgroundColor: torta.map((x, i) => coloreTorta(x[0], i)) }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.label}: ${fmtE(Math.round(c.raw * 100), false)}` } } } } }) },
+  };
+  const c = cruscotto(P, W);
+  return { html: `<p class="formula" style="margin:0 0 12px">Ogni riquadro si sposta tenendo premuto ⠿ e trascinando; 📌 lo fissa in alto. Il periodo si sceglie su ogni riquadro. La disposizione resta così anche la prossima volta.</p>` + c.html, dopo: c.dopo };
+}
+
+/* ══════════════ TUTTO: storico e andamento in un'unica pagina ══════════════ */
+function finestra(d, passo) {
+  if (passo === "settimana") { const lun = piu(d, -((dow(d) + 6) % 7)); return piu(lun, 6); }
+  if (passo === "decade") { const g = +d.slice(8); return g <= 10 ? d.slice(0, 8) + "10" : g <= 20 ? d.slice(0, 8) + "20" : finemese(d); }
+  if (passo === "trimestre") { const m = +d.slice(5, 7), fine = Math.ceil(m / 3) * 3; return finemese(`${d.slice(0, 4)}-${String(fine).padStart(2, "0")}-01`); }
+  return finemese(d);
+}
+function periodi(dal, al, passo) {
+  const out = [];
+  for (let d = dal; d <= al;) {
+    const f = finestra(d, passo), a = f > al ? al : f;
+    const nome = passo === "mese" ? meseBreve(d.slice(0, 7)) : passo === "trimestre" ? `T${Math.ceil(+d.slice(5, 7) / 3)} ${d.slice(0, 4)}`
+      : passo === "settimana" ? `${GG[dow(d)]} ${fmtD(d)}–${fmtD(a)}` : `${+d.slice(8)}–${+a.slice(8)} ${MESI[+d.slice(5, 7) - 1].slice(0, 3)}`;
+    out.push({ dal: d, al: a, nome });
+    d = piu(f, 1);
+  }
+  return out;
+}
+function filtraT(m, f) {
+  const q = norm(f.q);
+  return (S.conto === "tutti" || m.conto === S.conto) && (!f.nat || (m.natura || "") === (f.nat === "-" ? "" : f.nat)) && (!f.cat || m.categoria === f.cat)
+    && (!f.stato || (f.stato === "libro" ? m.stato === "libro" : m.stato === "inbox")) && (!q || norm(`${titoloMov(m)} ${m.descr} ${m.categoria || ""} ${m.natura || ""}`).includes(q));
+}
+function filtriPeriodo(st, pre) {
+  return `<div class="segmenti">${RAPIDI.map(([v, n]) => `<button class="${st.rapido === v ? "attivo" : ""}" data-a="${pre}-rapido" data-v="${v}">${n}</button>`).join("")}</div>
+    <label>dal <input type="date" data-c="${pre}-dal" value="${st.dal}" min="${INIZIO}" max="${OGGI}"></label><label>al <input type="date" data-c="${pre}-al" value="${st.al}" min="${INIZIO}" max="${OGGI}"></label>`;
+}
+function sistemaPeriodo(st) { if (st.rapido) { const p = periodoRapido(st.rapido); st.dal = p.dal; st.al = p.al; } if (!st.dal) st.dal = INIZIO; if (!st.al) st.al = OGGI; if (st.dal < INIZIO) st.dal = INIZIO; if (st.al < st.dal) st.al = st.dal; }
+const natOpts = (s, conVuota) => `<option value="">Tutte le nature</option>${NATURE.map((n) => `<option${n === s ? " selected" : ""}>${n}</option>`).join("")}${conVuota ? `<option value="-"${s === "-" ? " selected" : ""}>Da classificare</option>` : ""}`;
+function vistaTutto() {
+  const f = S.t; sistemaPeriodo(f);
+  const el = MOV.filter((m) => m.stato !== "scartato" && m.data >= f.dal && m.data <= f.al && filtraT(m, f));
+  const gA = G.filter((x) => x.d >= piu(f.dal, -1) && x.d <= f.al);
+  const testa = `<div class="filtri">${filtriPeriodo(f, "t")}</div>
+    <div class="filtri"><select data-c="t-conto"><option value="tutti">Tutti i conti</option>${CB.map((c) => `<option value="${c.id}"${S.conto === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select>
+      <select data-c="t-nat">${natOpts(f.nat, true)}</select>
+      <select data-c="t-cat"><option value="">Tutte le categorie</option>${opts(categorie(), f.cat)}</select>
+      <select data-c="t-stato"><option value="">Veri e da confermare</option><option value="libro"${f.stato === "libro" ? " selected" : ""}>Solo confermati</option><option value="inbox"${f.stato === "inbox" ? " selected" : ""}>Solo da confermare</option></select>
+      <input type="search" data-c="t-q" placeholder="Cerca nome, descrizione, categoria…" value="${esc(f.q)}">
+      ${f.nat || f.cat || f.q || f.stato ? '<button class="btn piccolo" data-a="t-pulisci">Togli i filtri</button>' : ""}</div>`;
+  const grafico1 = `<div class="card"><h3>Andamento del saldo · ${S.conto === "tutti" ? "tutti i conti" : esc(CONTO[S.conto].nome)}</h3><div class="sotto">Dal ${fmtD(gA[0].d, true)} al ${fmtD(f.al, true)} · il saldo comprende i movimenti da confermare, come quello della banca${f.nat || f.cat || f.q || f.stato ? " · i filtri valgono per l'elenco e la tabella, il saldo è del conto intero" : ""}</div><div class="grafico basso"><canvas id="g-tutto"></canvas></div></div>`;
+  const viste = `<div class="filtri mt"><div class="segmenti">${[["elenco", "Elenco"], ["tabella", "Tabella per periodo"]].map(([v, n]) => `<button class="${f.vista === v ? "attivo" : ""}" data-a="tutto-vista" data-v="${v}">${n}</button>`).join("")}</div>
+    ${f.vista === "tabella" ? `<div class="segmenti">${[["settimana", "Settimana"], ["decade", "Decadi"], ["mese", "Mese"], ["trimestre", "Trimestre"]].map(([v, n]) => `<button class="${f.passo === v ? "attivo" : ""}" data-a="tutto-passo" data-v="${v}">${n}</button>`).join("")}</div>` : ""}
+    <span class="tag" style="margin-left:auto">${el.length} movimenti · ${el.filter((m) => m.stato === "inbox").length} da confermare</span></div>`;
+  const corpo = f.vista === "tabella" ? tabellaPeriodi(el, f) : elencoMov(el, "Nessun movimento con questi filtri.");
+  return { html: `<p class="intro">Tutto in un posto: ogni movimento vero, il saldo dopo, e la tabella per settimana, decade, mese o trimestre. «✓ vero» è confermato da te; «da confermare» è arrivato dalla banca e aspetta te in Inbox.</p>${testa}${grafico1}${viste}${corpo}`,
+    dopo: () => grafico("g-tutto", cfgSaldo(gA)) };
+}
+function elencoMov(el, vuoto) {
+  const L = el.slice().reverse(), ent = el.filter((m) => m.cent > 0 && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0), usc = el.filter((m) => m.cent < 0 && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0);
+  if (!L.length) return `<div class="card vuoto">${vuoto}</div>`;
+  return `<div class="tabella-box excel" style="max-height:calc(100vh - 220px)"><table id="tab-elenco"><thead><tr><th>Data</th><th>Conto</th><th>Movimento</th><th>Natura · Categoria</th><th class="n">Importo</th><th class="n">Saldo del conto dopo</th><th>Stato</th></tr></thead><tbody>
+    ${L.map((m) => `<tr class="clic" data-a="apri-mov" data-id="${m.id}"><td class="num">${fmtD(m.data)}</td><td>${chipConto(m.conto)}</td><td>${esc(titoloMov(m))}${dettaglioMov(m) ? `<br><span class="tag">${esc(dettaglioMov(m))}</span>` : ""}</td>
+      <td>${giroconto(m) ? chipNat("Giroconto") : `${chipNat(m.natura)} ${esc(m.categoria || "")}${m.tipo_entrata ? ` <span class="tag">${esc(m.tipo_entrata)}</span>` : ""}`}</td>
+      <td class="n num ${m.cent > 0 ? "pos" : ""}">${fmtE(m.cent)}</td><td class="n num"><b>${m.in_attesa ? '<span class="tag">non ancora</span>' : fmtE(DOPO[m.id], false)}</b></td><td>${statoChip(m)}${m.modificato ? ' <span class="chip doppione">modificato</span>' : ""}</td></tr>`).join("")}
+    <tr class="tot"><td colspan="4">Entrate ${fmtE(ent)} · Uscite ${fmtE(usc)} · giroconti esclusi</td><td class="n num">${fmtE(ent + usc)}</td><td></td><td></td></tr></tbody></table></div>
+    <p class="formula">Tocca una riga per vedere la storia e cambiare natura o categoria: se il beneficiario è già censito ti chiede se vale solo per quello o per tutta la serie.</p>`;
+}
+function tabellaPeriodi(el, f) {
+  const P = periodi(f.dal, f.al, f.passo), idx = (d) => P.findIndex((p) => d >= p.dal && d <= p.al);
+  const ent = {}, usc = {}, giro = Array(P.length).fill(0), dc = Array(P.length).fill(0), dcCella = {};
+  const add = (t, k, i, v) => { t[k] = t[k] || Array(P.length).fill(0); t[k][i] += v; };
+  for (const m of el) {
+    if (m.in_attesa) continue;
+    const i = idx(m.data); if (i < 0) continue;
+    if (m.stato === "inbox") dc[i] += m.cent;
+    if (giroconto(m)) { giro[i] += m.cent; continue; }
+    const kc = m.categoria || "Da classificare";
+    if (m.cent > 0) { add(ent, kc, i, m.cent); if (m.stato === "inbox") dcCella["e|" + kc + "|" + i] = dcCella["e|" + i] = 1; }
+    else { const n = m.natura || ""; usc[n] = usc[n] || {}; add(usc[n], kc, i, m.cent); if (m.stato === "inbox") dcCella["u|" + n + "|" + kc + "|" + i] = dcCella["n|" + n + "|" + i] = dcCella["u|" + i] = 1; }
+  }
+  const somma = (t) => P.map((_, i) => Object.values(t).reduce((s, a) => s + a[i], 0));
+  const totUsc = P.map((_, i) => Object.values(usc).reduce((s, t) => s + Object.values(t).reduce((x, a) => x + a[i], 0), 0));
+  const sIni = P.map((p) => val(giorno(piu(p.dal, -1)))), sFin = P.map((p) => val(giorno(p.al)));
+  const cella = (v, segnato) => `<td class="n num ${v < 0 ? "neg" : ""}${segnato ? " dc" : ""}"${segnato ? ' title="comprende movimenti da confermare"' : ""}>${v ? fmtE(v, false) : "–"}</td>`;
+  const riga = (nome, arr, cl = "", dato = "", segna = () => false) => `<tr class="${cl}"${dato ? ` data-riga="${dato}"` : ""}><td>${nome}</td>${arr.map((v, i) => cella(v, segna(i))).join("")}</tr>`;
+  const rigaSaldo = (nome, arr, dato) => `<tr class="tot" data-riga="${dato}"><td>${nome}</td>${arr.map((v) => `<td class="n num ${v < 0 ? "neg" : ""}">${fmtE(v, false)}</td>`).join("")}</tr>`;
+  const nats = ORDINE_NAT.filter((n) => usc[n]);
+  return `<div class="tabella-box excel"><table id="tab-tutto"><thead><tr><th>Voce</th>${P.map((p) => `<th class="n periodo">${esc(p.nome)}</th>`).join("")}</tr></thead><tbody>
+    ${rigaSaldo("<b>Saldo a inizio periodo</b>", sIni, "saldo-inizio")}
+    ${Object.keys(ent).sort().map((k) => riga(`<span class="rientro">${esc(k)}</span>`, ent[k], "", "", (i) => dcCella["e|" + k + "|" + i])).join("")}
+    ${riga("<b>Totale entrate</b>", somma(ent), "tot", "entrate", (i) => dcCella["e|" + i])}
+    ${nats.map((n) => riga(`<span class="chip nat n-${nat(n)[0]}">${nat(n)[2]}</span>`, somma(usc[n]), "sub", "", (i) => dcCella["n|" + n + "|" + i])
+      + Object.keys(usc[n]).sort().map((k) => riga(`<span class="rientro">${esc(k)}</span>`, usc[n][k], "", "", (i) => dcCella["u|" + n + "|" + k + "|" + i])).join("")).join("")}
+    ${riga("<b>Totale uscite</b>", totUsc, "tot", "uscite", (i) => dcCella["u|" + i])}
+    ${giro.some((x) => x) ? riga("Giroconti tra i conti", giro, "", "giroconti") : ""}
+    ${rigaSaldo("<b>Saldo a fine periodo</b>", sFin, "saldo-fine")}
+    ${dc.some((x) => x) ? riga('<span class="tag">di cui da confermare (netto)</span>', dc, "", "da-confermare") : ""}
+    </tbody></table></div>
+    <p class="formula">Settimana da lunedì; decadi 1-10, 11-20, 21-fine mese. Gli importi <span style="text-decoration:underline dotted #e09a00">sottolineati a puntini</span> comprendono movimenti ancora da confermare in Inbox. I saldi sono del conto intero (i filtri valgono per entrate e uscite)${S.conto === "tutti" ? "; con tutti i conti i giroconti si annullano" : ""}.</p>`;
+}
+
+/* ══════════════ INBOX ══════════════ */
+const SICURI = ["sicura", "abbinata", "giroconto"];
+const selInb = (m) => S.sel[m.id] || {};
+const natInb = (m) => selInb(m).nat || m.natura || (m.cent > 0 ? "Entrata" : "Variabile");
+const catInb = (m) => { const s = selInb(m); return "cat" in s ? s.cat : m.categoria; };
+const tipoInb = (m) => natInb(m) === "Entrata" ? (selInb(m).tipo || m.tipo_entrata || "Varie") : null;
+const contoInb = (m) => m.coppia && m.cent > 0 && lato(m) ? lato(m).conto : m.conto;
+const daA = (m) => { const l = lato(m); if (!l) return ""; const u = m.cent < 0 ? m : l, e = m.cent < 0 ? l : m; return `${esc(nomeConto(u.conto))} → ${esc(nomeConto(e.conto))}`; };
+const impInb = (m) => `<span class="num ${m.cent > 0 && !m.coppia ? "pos" : ""}">${m.coppia ? fmtE(Math.abs(m.cent), false) : fmtE(m.cent)}</span>`;
+const fonteInb = (m) => m.fonte === "ia" ? "✦ proposta " + (D.config.ia === "Nessuna" ? "dell'IA" : "di " + esc(D.config.ia)) : m.fonte === "conferme" ? "dalle tue conferme" : m.fonte === "debole" ? "proposta incerta" : "dalle regole";
+const serveCarta = (m) => !m.coppia && natInb(m) === "Carta" && carteDi(m.conto).length > 1;
+const confermabile = (m) => m.badge !== "doppione" && !m.in_attesa;
+// la serie del beneficiario: la regola già censita e quanti movimenti già confermati la seguono
+function serieInb(m) {
+  if (m.coppia || m.badge === "doppione") return null;
+  const r = D.regole[m.chiave]; if (!r) return null;
+  const n = natInb(m), c = catInb(m) || null, te = tipoInb(m);
+  if (r.natura === n && (r.categoria || null) === c && (r.tipo_entrata || null) === te) return null;
+  return { r, n: MOV.filter((x) => x.id !== m.id && x.stato === "libro" && !x.coppia && x.chiave === m.chiave).length };
+}
+const descrNat = (n, c, te) => `${esc(n)} · ${esc(c || "?")}${n === "Entrata" && te ? ` (${esc(te)})` : ""}`;
+function bloccoSerie(m, a, n, c, te, az, scelto, inAttesa) {
+  const b = (v, t) => `<button class="btn piccolo ${scelto === v ? "prim" : ""}" data-a="${az}" data-id="${m.id}" data-v="${v}">${t}</button>`;
+  return `<div class="serie-avv${inAttesa ? " in-attesa" : ""}" data-id="${m.id}"><span>⚠ <b>Già censita:</b> finora «${esc(titoloMov(m))}» è <b>${descrNat(a.r.natura, a.r.categoria, a.r.tipo_entrata)}</b> (${a.n ? `${a.n} ${a.n > 1 ? "movimenti confermati" : "movimento confermato"}` : "dalle tue conferme"}). La stai cambiando in <b>${descrNat(n, c, te)}</b>. Vale per:</span>
+    <span class="az">${b("solo", "Solo questo")}${b("serie", a.n ? `Tutta la serie: ${a.n === 1 ? "quello già confermato" : `i ${a.n} già confermati`} e i prossimi` : "Tutta la serie: anche i prossimi")}${b("lascia", "Lascia com'era")}</span></div>`;
+}
+function avvisoSerieInb(m) {
+  const a = serieInb(m); if (!a) return "";
+  const att = S.attesa && S.attesa.ids.includes(m.id);
+  return bloccoSerie(m, a, natInb(m), catInb(m), tipoInb(m), "inb-ambito", selInb(m).ambito, att);
+}
+function scelteInb(m) {
+  if (m.badge === "doppione") return `<span class="tag">Scarta se è arrivato due volte; «È vero, tienilo» se sono due spese vere. Finché non scegli, i numeri del conto non tornano.</span>`;
+  if (m.coppia) return `<span class="chip nat n-giroconto">Giroconto</span> <span class="tag">${daA(m)}</span> <button class="btn piccolo" data-a="no-giro" data-id="${m.id}">Non è un giroconto</button>`;
+  const n = natInb(m), c = catInb(m);
+  const cat = S.nuovaCat === m.id
+    ? `<span class="campo-form" style="margin:0;display:inline-flex;gap:4px"><input id="nc-${m.id}" placeholder="Nome categoria" style="width:140px" maxlength="60"><button class="btn piccolo prim" data-a="nuova-cat-inb" data-id="${m.id}">Aggiungi</button><button class="btn piccolo" data-a="nuova-cat-no">✕</button></span>`
+    : n === "Giroconto" ? "" : `<select data-c="inb-cat" data-id="${m.id}" title="Categoria" class="${c ? "" : "manca"}">${c ? "" : `<option value="" selected>Scegli la categoria…</option>`}${opts(categorie(), c)}<option value="__nuova">＋ Nuova categoria…</option></select>`;
+  const tipo = n === "Entrata" ? `<select data-c="inb-tipo" data-id="${m.id}" title="Tipo di entrata">${TIPI_ENTRATA.map(([v, t]) => `<option value="${v}"${v === tipoInb(m) ? " selected" : ""}>${t}</option>`).join("")}</select>` : "";
+  const carta = serveCarta(m) ? `<select data-c="inb-carta" data-id="${m.id}" title="Quale carta" class="${selInb(m).carta ? "" : "manca"}"><option value="">Quale carta?</option>${carteDi(m.conto).map((k) => `<option value="${k.id}"${selInb(m).carta === k.id ? " selected" : ""}>${esc(k.nome)}</option>`).join("")}</select>` : "";
+  return `<select data-c="inb-nat" data-id="${m.id}" class="sel-nat n-${nat(n)[0]}" title="Natura">${NATURE.map((x) => `<option value="${x}"${x === n ? " selected" : ""}>${x}</option>`).join("")}</select>${cat}${tipo}${carta}`;
+}
+function rigaInb(m) {
+  const az = m.badge === "doppione"
+    ? `<button class="btn piccolo" data-a="scarta" data-id="${m.id}">Scarta</button><button class="btn piccolo" data-a="tieni" data-id="${m.id}">È vero, tienilo</button>`
+    : `<button class="btn piccolo prim" data-a="conferma" data-id="${m.id}"${m.in_attesa ? ' disabled title="Ancora in attesa in banca: si conferma quando è contabilizzato"' : ""}>Conferma</button>`;
+  const det = dettaglioMov(m);
+  return `<div class="inb-r" data-id="${m.id}">
+    <div class="quando num">${fmtD(m.data)}<br>${chipConto(contoInb(m))}</div>
+    <div class="descr"><b>${esc(m.coppia ? "Giroconto " : "")}${m.coppia ? daA(m) : esc(titoloMov(m))}</b><span>${det && !m.coppia ? esc(det) + " · " : ""}${m.in_attesa ? "<b>in attesa in banca</b> · " : ""}${esc(m.perche)} · <i>${fonteInb(m)}</i></span></div>
+    <div class="imp">${impInb(m)}</div>
+    <div class="scelte">${scelteInb(m)}</div>
+    <div class="az">${az}</div>${avvisoSerieInb(m)}</div>`;
+}
+function quadInb(c) {
+  const libro = (c.apertura_cent || 0) + MOV.filter((m) => m.conto === c.id && m.stato === "libro" && !m.in_attesa).reduce((s, m) => s + m.cent, 0);
+  const att = MOV.filter((m) => m.conto === c.id && m.stato === "inbox" && !m.in_attesa).reduce((s, m) => s + m.cent, 0);
+  return { libro, att };
+}
+function listaInbox() {
+  const tutti = MOV.filter((m) => m.stato === "inbox" && nelConto(m));
+  return tutti.filter((m) => !(m.coppia && m.cent > 0 && tutti.some((x) => x.coppia === m.coppia && x.id !== m.id)));
+}
+function vistaInbox() {
+  const lista = listaInbox();
+  const sicuri = lista.filter((m) => SICURI.includes(m.badge)), guardare = lista.filter((m) => !SICURI.includes(m.badge));
+  const controllo = contiSel().filter((c) => c.lf_id != null).map((c) => { const q = quadInb(c);
+    const tit = c.saldo_banca == null ? "Saldo della banca non ancora letto" : `Saldo nell'app ${fmtE(q.libro, false)} + da confermare ${fmtE(q.att)} = ${fmtE(q.libro + q.att, false)} · saldo della banca letto da Lunch Flow ${fmtE(c.saldo_banca, false)}`;
+    return `<span class="chip ${c.quadra ? "sicura" : "guardare"}" title="${esc(tit)}">${c.quadra ? "✓" : "✕"} ${esc(c.nome)}: ${c.quadra ? "i numeri tornano con la banca" : "i numeri NON tornano"}</span>`; }).join(" ");
+  const testa = `<div class="filtri"><div class="segmenti">${[["gruppi", "Due gruppi"], ["banca", "Banca accanto al previsto"]].map(([v, n]) => `<button class="${S.vistaInbox === v ? "attivo" : ""}" data-a="vista-inbox" data-v="${v}">${n}</button>`).join("")}</div>${controllo}</div>`;
+  const intro = `<p class="intro">Ogni mattina Lunch Flow porta i movimenti nuovi dei tuoi conti. Niente entra nel libro finché non lo confermi tu; ogni conferma insegna, e la volta dopo lo stesso beneficiario arriva come sicuro.</p>`;
+  if (!lista.length) return { html: `${intro}${testa}<div class="card vuoto"><div class="grande">✓</div>Inbox vuota. Domattina arrivano i movimenti nuovi.</div>` };
+  let corpo;
+  if (S.vistaInbox === "banca") {
+    const sp = (m) => S.spunta[m.id] !== undefined ? S.spunta[m.id] : SICURI.includes(m.badge) && confermabile(m);
+    const n = lista.filter((m) => confermabile(m) && sp(m)).length;
+    corpo = `<div class="tabella-box"><table class="inb-banca"><thead><tr><th></th><th>Data</th><th>Conto</th><th>Movimento della banca</th><th class="n">Importo</th><th>Natura · categoria</th><th></th></tr></thead><tbody>
+      ${lista.map((m) => `<tr class="${m.badge === "doppione" ? "spento" : ""}" data-id="${m.id}"><td>${confermabile(m) ? `<input type="checkbox" data-c="inb-spunta" data-id="${m.id}"${sp(m) ? " checked" : ""}>` : ""}</td>
+        <td class="num">${fmtD(m.data)}</td><td>${chipConto(contoInb(m))}</td>
+        <td style="max-width:260px"><b style="font-weight:600">${m.coppia ? "Giroconto " + daA(m) : esc(titoloMov(m))}</b><br><span class="tag">${SICURI.includes(m.badge) ? "● sicuro" : m.badge === "doppione" ? "⧉ doppione" : "○ da guardare"} · ${m.in_attesa ? "in attesa in banca · " : ""}${fonteInb(m)}</span></td>
+        <td class="n">${impInb(m)}</td>
+        <td><div class="scelte">${scelteInb(m)}</div>${avvisoSerieInb(m)}</td>
+        <td>${m.badge === "doppione" ? `<button class="btn piccolo" data-a="scarta" data-id="${m.id}">Scarta</button> <button class="btn piccolo" data-a="tieni" data-id="${m.id}">Tienilo</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="filtri" style="margin-top:12px"><span class="tag">Le righe sicure sono già spuntate. Quelle da guardare le spunti tu quando ti tornano.</span><span style="margin-left:auto"></span><button class="btn prim" data-a="spuntate" ${n ? "" : "disabled"}>Conferma le righe spuntate (${n})</button></div>`;
+  } else {
+    const riass = sicuri.map((m) => `${m.coppia ? "Giroconto " + daA(m) : esc(titoloMov(m))} ${impInb(m)}`).join(" · ");
+    corpo = `${guardare.length ? `<div class="card inb-gruppo"><h3>Da guardare <span class="chip guardare">${guardare.length}</span></h3><div class="sotto">Nuovi o dubbi: scegli natura e categoria, poi conferma uno per uno</div><div class="inb">${guardare.map(rigaInb).join("")}</div></div>` : ""}
+      ${sicuri.length ? `<div class="card inb-gruppo"><h3>Sicuri <span class="chip sicura">${sicuri.length}</span><span class="dx"><button class="btn piccolo" data-a="inb-apri">${S.inbAperto ? "Chiudi" : "Apri per cambiare"}</button> <button class="btn prim" data-a="sicure">Conferma tutti (${sicuri.length})</button></span></h3>
+        <div class="sotto">Già confermati da te, o giroconti tra i tuoi conti. Quello che cambi qui vale anche per «Conferma tutti».</div>
+        ${S.inbAperto ? `<div class="inb">${sicuri.map(rigaInb).join("")}</div>` : `<p class="inb-riass">${riass}</p>`}</div>` : ""}`;
+  }
+  return { html: `${intro}${testa}${corpo}` };
+}
+function sceltaDi(m, ambitoForzato) {
+  if (m.coppia) return { id: m.id };
+  const s = selInb(m), x = { id: m.id, natura: natInb(m), categoria: natInb(m) === "Giroconto" ? (catInb(m) || "Giroconto") : catInb(m) || null };
+  if (x.natura === "Entrata") x.tipo_entrata = tipoInb(m);
+  const amb = ambitoForzato || s.ambito; if (amb) x.ambito = amb;
+  if (s.carta) x.carta = s.carta;
+  return x;
+}
+function controllaScelte(l) {
+  const senzaCat = l.filter((m) => !m.coppia && natInb(m) !== "Giroconto" && !catInb(m));
+  if (senzaCat.length) return `Manca la categoria su ${senzaCat.length === 1 ? "«" + esc(titoloMov(senzaCat[0])) + "»" : senzaCat.length + " righe"}: sceglila prima di confermare.`;
+  const senzaCarta = l.filter((m) => serveCarta(m) && !selInb(m).carta);
+  if (senzaCarta.length) return `Su questo conto ci sono più carte: scegli quale carta è «${esc(titoloMov(senzaCarta[0]))}».`;
+  return "";
+}
+const MSG_SERIE = "Hai cambiato una spesa già censita: scegli se vale solo per questa o per tutta la serie";
+async function confermaScelte(l, scelte, testo) {
+  if (S.occupato) return;
+  S.occupato = true; document.body.dataset.stato = "carico";
+  try {
+    const r = await rpc("conferma", { scelte });
+    l.forEach((m) => { delete S.sel[m.id]; delete S.spunta[m.id]; });
+    S.attesa = null;
+    await ricarica();
+    avviso(testo(r), annullaOp(r.operazione));
+  } catch (e) {
+    const g = /serve_ambito:([\d,]+)/.exec(e.grezzo || e.message);
+    if (g) {
+      // il database chiede «solo questo o tutta la serie» sulle righe indicate: si risponde e si rimanda
+      S.attesa = { ids: g[1].split(",").map(Number), scelte };
+      if (S.attesa.ids.some((id) => SICURI.includes((MID[id] || {}).badge))) S.inbAperto = true;
+      render(); avviso(MSG_SERIE + ".");
+    } else { render(); avviso(esc(e.message), null, true); }
+  } finally { S.occupato = false; if (SESS) document.body.dataset.stato = "pronto"; }
+}
+function conferma(l, testo) {
+  const err = controllaScelte(l);
+  if (err) { if (l.some((m) => SICURI.includes(m.badge))) S.inbAperto = true; render(); return avviso(err, null, true); }
+  return confermaScelte(l, l.map((m) => sceltaDi(m)), testo);
+}
+
+/* ══════════════ MOVIMENTI ══════════════ */
+function filtraM(m, f) {
+  const q = norm(f.descr), imp = String(f.imp || "").trim().replace(/\s/g, "");
+  let okImp = true;
+  if (imp) {
+    const g = /^([<>]=?|=)?(-|\+)?([\d.,]+)$/.exec(imp.replace("−", "-"));
+    if (imp === "+" || imp === "-") okImp = imp === "+" ? m.cent > 0 : m.cent < 0;
+    else if (g) {
+      const v = euroDa(g[3]), a = Math.abs(m.cent), op = g[1] || "=";
+      okImp = (!g[2] || (g[2] === "+" ? m.cent > 0 : m.cent < 0)) && (op === ">" ? a > v : op === ">=" ? a >= v : op === "<" ? a < v : op === "<=" ? a <= v : a === v);
+    } else okImp = norm(fmtE(m.cent)).includes(norm(imp));
+  }
+  return (S.conto === "tutti" || m.conto === S.conto) && (!f.data || m.data === f.data) && (!q || norm(`${titoloMov(m)} ${m.descr}`).includes(q))
+    && (!f.nat || (giroconto(m) ? "Giroconto" : m.natura || "-") === f.nat) && (!f.cat || m.categoria === f.cat)
+    && (!f.stato || (f.stato === "libro" ? m.stato === "libro" && !m.in_attesa : f.stato === "attesa" ? m.in_attesa : m.stato === "inbox" && !m.in_attesa)) && okImp;
+}
+function vistaMovimenti() {
+  const f = S.m; sistemaPeriodo(f);
+  const nelPeriodo = MOV.filter((m) => m.stato !== "scartato" && m.data >= f.dal && m.data <= f.al);
+  const base = nelPeriodo.filter((m) => filtraM(m, Object.assign({}, f, { nat: "" })));
+  const el = base.filter((m) => !f.nat || filtraM(m, f));
+  const perNat = {}; base.forEach((m) => { if (giroconto(m) || m.in_attesa) return; const n = m.natura || ""; perNat[n] = (perNat[n] || 0) + m.cent; });
+  const chipsNat = ORDINE_NAT.filter((n) => perNat[n] != null).map((n) => `<button class="nat-tot ${f.nat === (n || "-") ? "attivo" : ""}" data-a="m-natura" data-v="${n || "-"}"><span class="chip nat n-${nat(n)[0]}">${nat(n)[2]}</span><b class="num">${fmtE(perNat[n])}</b></button>`).join("");
+  const filtrato = f.data || f.descr || f.nat || f.cat || f.imp || f.stato;
+  const testa = `<div class="filtri"><div class="segmenti">${[["elenco", "Elenco"], ["serie", "Per beneficiario"]].map(([v, n]) => `<button class="${f.vista === v ? "attivo" : ""}" data-a="vista-mov" data-v="${v}">${n}</button>`).join("")}</div>
+      ${filtriPeriodo(f, "m")}${filtrato ? '<button class="btn piccolo" data-a="m-pulisci">Togli i filtri</button>' : ""}<span class="tag" style="margin-left:auto">${el.length} movimenti</span></div>
+    <div class="nat-barra">${chipsNat}<span class="tag">Tocca una natura per vedere solo quella · giroconti esclusi</span></div>`;
+  let corpo;
+  if (f.vista === "serie") {
+    const g = {};
+    el.filter((m) => !giroconto(m) && m.badge !== "doppione").forEach((m) => { (g[m.chiave] = g[m.chiave] || { k: m.chiave, l: [] }).l.push(m); });
+    const gruppi = Object.values(g).sort((a, b) => a.l.reduce((s, m) => s + m.cent, 0) - b.l.reduce((s, m) => s + m.cent, 0));
+    corpo = gruppi.length ? `<div class="tabella-box excel"><table><thead><tr><th>Beneficiario</th><th class="n">Movimenti</th><th>Natura e categoria di tutta la serie</th><th class="n">Totale</th><th>Ultimo</th><th></th></tr></thead><tbody>
+      ${gruppi.map((x) => { const ult = x.l[x.l.length - 1], rif = ultimoLibro(x.k), combo = [...new Set(x.l.map((m) => (m.natura || "") + "|" + (m.categoria || "")))];
+        const nn = rif ? rif.natura : ult.natura, cc = rif ? rif.categoria : ult.categoria, tot = x.l.reduce((s, m) => s + m.cent, 0);
+        return `<tr data-k="${esc(x.k)}"><td><b style="font-weight:600">${esc(titoloMov(ult))}</b></td><td class="n num">${x.l.length}</td>
+        <td>${rif ? `<span class="scelte"><select data-c="ser-nat" data-k="${esc(x.k)}" class="sel-nat n-${nat(nn)[0]}">${NATURE.filter((n) => n !== "Giroconto").map((n) => `<option${n === nn ? " selected" : ""}>${n}</option>`).join("")}</select><select data-c="ser-cat" data-k="${esc(x.k)}">${opts(categorie(), cc)}</select>${nn === "Entrata" ? `<select data-c="ser-tipo" data-k="${esc(x.k)}">${TIPI_ENTRATA.map(([v, t]) => `<option value="${v}"${v === rif.tipo_entrata ? " selected" : ""}>${t}</option>`).join("")}</select>` : ""}${combo.length > 1 ? ` <span class="chip guardare" title="${esc(combo.map((z) => z.replace("|", " · ")).join(", "))}">misto: ${combo.length} classificazioni</span>` : ""}</span>`
+          : `${chipNat(ult.natura)} ${esc(ult.categoria || "")} <span class="tag">da confermare in Inbox</span>`}</td>
+        <td class="n num ${tot > 0 ? "pos" : ""}"><b>${fmtE(tot)}</b></td><td class="num">${fmtD(ult.data)}</td>
+        <td><button class="btn piccolo" data-a="ser-vedi" data-v="${esc(titoloMov(ult))}">Vedi i movimenti</button></td></tr>`; }).join("")}
+      </tbody></table></div><p class="formula">Qui cambi natura o categoria a <b>tutta la serie</b> di un beneficiario: i movimenti già confermati e quelli che arriveranno. Per cambiarne uno solo, aprilo dall'elenco.</p>` : '<div class="card vuoto">Nessun beneficiario con questi filtri.</div>';
+  } else {
+    const L = el.slice().reverse(), ent = el.filter((m) => m.cent > 0 && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0), usc = el.filter((m) => m.cent < 0 && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0);
+    const fc = `<tr class="filtri-col"><th><input type="date" data-c="m-data" value="${f.data}" min="${f.dal}" max="${f.al}" title="Un giorno"></th>
+      <th><select data-c="m-conto"><option value="tutti">Tutti</option>${CB.map((c) => `<option value="${c.id}"${S.conto === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></th>
+      <th><input type="search" data-c="m-descr" value="${esc(f.descr)}" placeholder="Cerca…"></th>
+      <th><select data-c="m-nat">${natOpts(f.nat, true)}</select></th>
+      <th><select data-c="m-cat"><option value="">Tutte</option>${opts(categorie(), f.cat)}</select></th>
+      <th><input data-c="m-imp" value="${esc(f.imp)}" placeholder="es. >50, -, +" title="Un importo, oppure >50 o <20 (in valore assoluto), + per le entrate, - per le uscite"></th>
+      <th></th>
+      <th><select data-c="m-stato"><option value="">Tutti</option><option value="libro"${f.stato === "libro" ? " selected" : ""}>Veri</option><option value="inbox"${f.stato === "inbox" ? " selected" : ""}>Da confermare</option><option value="attesa"${f.stato === "attesa" ? " selected" : ""}>In attesa</option></select></th></tr>`;
+    corpo = `<div class="tabella-box excel" style="max-height:calc(100vh - 260px)"><table id="tab-mov"><thead><tr><th>Data</th><th>Conto</th><th>Descrizione</th><th>Natura</th><th>Categoria</th><th class="n">Importo</th><th class="n">Saldo del conto dopo</th><th>Stato</th></tr>${fc}</thead><tbody>
+    ${L.map((m) => `<tr class="clic" data-a="apri-mov" data-id="${m.id}"><td class="num">${fmtD(m.data)}</td><td>${chipConto(m.conto)}</td><td>${esc(titoloMov(m))}${dettaglioMov(m) ? `<br><span class="tag">${esc(dettaglioMov(m))}</span>` : ""}</td>
+      <td>${chipNat(giroconto(m) ? "Giroconto" : m.natura)}</td><td>${giroconto(m) ? "" : esc(m.categoria || "")}${m.tipo_entrata ? ` <span class="tag">${esc(m.tipo_entrata)}</span>` : ""}</td>
+      <td class="n num ${m.cent > 0 ? "pos" : ""}">${fmtE(m.cent)}</td><td class="n num"><b>${m.in_attesa ? '<span class="tag">non ancora</span>' : fmtE(DOPO[m.id], false)}</b></td><td>${statoChip(m)}${m.modificato ? ' <span class="chip doppione">modificato</span>' : ""}</td></tr>`).join("")
+      || `<tr><td colspan="8" class="tag">Nessun movimento con questi filtri.</td></tr>`}
+    <tr class="tot"><td colspan="5">Entrate ${fmtE(ent)} · Uscite ${fmtE(usc)} · giroconti esclusi</td><td class="n num">${fmtE(ent + usc)}</td><td></td><td></td></tr></tbody></table></div>
+    <p class="formula">Filtri nell'intestazione di ogni colonna. Tocca una riga per vedere la storia e cambiare natura o categoria: se il beneficiario è già censito ti chiede se vale solo per quello o per tutta la serie.</p>`;
+  }
+  return { html: `<p class="intro">Tutti i movimenti veri, come li dà la banca, con il saldo del conto dopo ognuno.</p>${testa}${corpo}` };
+}
+const ultimoLibro = (k) => { const l = D.movimenti.filter((m) => m.chiave === k && m.stato === "libro" && !m.coppia && m.badge !== "doppione"); return l.length ? l[l.length - 1] : null; };
+function cambiaSerie(k, campo, v) {
+  const m = ultimoLibro(k); if (!m) return avviso("Questa serie non ha ancora movimenti confermati: confermali in Inbox.", null, true);
+  let n = m.natura, c = m.categoria, te = m.tipo_entrata;
+  if (campo === "nat") { n = v; if (n === "Carta" && !c) c = "Carta di credito"; te = n === "Entrata" ? te || "Varie" : null; }
+  else if (campo === "cat") c = v; else te = v;
+  fa(async () => {
+    const r = await rpc("cambia", { mid: m.id, natura_n: n, categoria_n: c, tipo_entrata_n: te, ambito: "serie" });
+    return { msg: `Cambiata tutta la serie «${esc(titoloMov(m))}» (${r.serie + 1} ${r.serie ? "movimenti" : "movimento"}): anche i prossimi arriveranno come ${descrNat(n, c, te)}`, annulla: annullaOp(r.operazione) };
+  });
+}
+
+/* ══════════════ CASSA GIORNO PER GIORNO ══════════════ */
+// gli addebiti delle carte scritti a mano e non ancora arrivati: «attesi» nel giorno di addebito, sul conto di addebito
+function attesiCarte() {
+  const out = [];
+  for (const cm of D.carte_mesi) {
+    const k = CONTO[cm.carta]; if (!k || cm.addebito_id || !k.attivo || !k.conto_addebito || !k.giorno_addebito || !CB.some((c) => c.id === k.conto_addebito)) continue;
+    const mese = cm.mese.slice(0, 7), ult = +finemese(cm.mese).slice(8);
+    const data = `${mese}-${String(Math.min(k.giorno_addebito, ult)).padStart(2, "0")}`;
+    if (data < INIZIO) continue;
+    out.push({ carta: k.id, conto: k.conto_addebito, data, cent: -cm.saldo_cent, nome: `Addebito ${k.nome}`, mese });
+  }
+  return out.sort((a, b) => a.data.localeCompare(b.data));
+}
+function giorniCassa(dal, al) {
+  const att = attesiCarte(), out = [];
+  let s = { ...giorno(OGGI).saldo };
+  for (let d = dal; d <= al; d = piu(d, 1)) {
+    const voci = [];
+    MOV.filter((m) => m.data === d && m.stato !== "scartato").forEach((m) => voci.push({ tipo: m.in_attesa ? "sospeso" : m.stato === "inbox" ? "inbox" : "libro", m, conto: m.conto, cent: m.cent, dopo: m.in_attesa ? null : DOPO[m.id] }));
+    att.filter((a) => a.data === d).forEach((a) => {
+      if (d > OGGI) { s[a.conto] += a.cent; voci.push({ tipo: "atteso", a, conto: a.conto, cent: a.cent, dopo: s[a.conto] }); }
+      else voci.push({ tipo: "mancato", a, conto: a.conto, cent: a.cent, dopo: null });
+    });
+    const saldo = d <= OGGI ? giorno(d).saldo : { ...s };
+    out.push({ d, voci, saldo, tot: CB.reduce((t, c) => t + saldo[c.id], 0) });
+  }
+  return out;
+}
+function vistaCassa() {
+  const att = attesiCarte().filter((a) => a.data > OGGI && a.data <= piu(OGGI, 62));
+  const al = att.length && att[att.length - 1].data > finemese(OGGI) ? att[att.length - 1].data : finemese(OGGI);
+  const dal = S.cassaDal === "sett" ? (piu(OGGI, -7) < INIZIO ? INIZIO : piu(OGGI, -7)) : INIZIO;
+  const tutti = giorniCassa(piu(INIZIO, -1), al), gg = tutti.filter((x) => x.d >= dal);
+  const cols = contiSel(), fut = tutti.findIndex((x) => x.d > OGGI);
+  const righe = []; let mese = "";
+  const nc = 3 + cols.length + (cols.length > 1 ? 1 : 0);
+  for (const x of gg) {
+    if (x.d.slice(0, 7) !== mese) { mese = x.d.slice(0, 7); righe.push(`<tr class="mese"><td colspan="${nc}">${nomeMese(mese)}</td></tr>`); }
+    const vv = x.voci.filter((v) => S.conto === "tutti" || v.conto === S.conto);
+    if (!vv.length && !S.vuoti && x.d !== OGGI && x.d !== S.focus) continue;
+    const futuro = x.d > OGGI;
+    righe.push(`<tr class="giorno ${x.d === OGGI ? "oggi" : x.d < OGGI ? "passato" : ""}" data-giorno="${x.d}"><td colspan="3">${giornoLungo(x.d)} ${x.d === OGGI ? '<span class="chip oggi">oggi</span>' : ""}${dow(x.d) === 0 || dow(x.d) === 6 ? ' <span class="tag">weekend</span>' : ""}</td>
+      ${cols.map((c) => `<td class="saldo ${c.soglia_cent > 0 && x.saldo[c.id] < c.soglia_cent ? "basso" : ""}">${fmtE(x.saldo[c.id], false)}</td>`).join("")}${cols.length > 1 ? `<td class="saldo"><b>${fmtE(x.tot, false)}</b></td>` : ""}</tr>`);
+    for (const v of vv) {
+      const ico = { libro: "✓", inbox: "⧗", sospeso: "⏸", atteso: "◌", mancato: "◌" }[v.tipo];
+      const nome = v.m ? `${esc(titoloMov(v.m))} ${giroconto(v.m) ? chipNat("Giroconto") : `${chipNat(v.m.natura)} ${v.m.categoria ? `<span class="chip cat">${esc(v.m.categoria)}</span>` : ""}`}` : `${esc(v.a.nome)} ${chipNat("Carta")}`;
+      const tag = { libro: "", inbox: ' <span class="tag">in Inbox da confermare</span>', sospeso: ' <span class="tag">in attesa in banca: non è ancora nel saldo</span>', atteso: ' <span class="tag">atteso: scritto da te in Carte</span>', mancato: ' <span class="tag">atteso, non ancora arrivato dalla banca: non è nel saldo</span>' }[v.tipo];
+      righe.push(`<tr class="voce ${v.tipo}" data-giorno="${x.d}" ${v.m ? `data-a="apri-mov" data-id="${v.m.id}" style="cursor:pointer"` : `data-a="vai" data-v="carte" style="cursor:pointer"`}>
+        <td class="voce"><span class="ico">${ico}</span>${nome}${tag}</td><td>${chipConto(v.conto)}</td><td class="n num ${v.cent > 0 ? "pos" : ""}">${fmtE(v.cent)}</td>
+        ${cols.map((c) => `<td class="saldo ${c.id === v.conto ? "mio" : "fioco"} ${c.id === v.conto && v.dopo != null && c.soglia_cent > 0 && v.dopo < c.soglia_cent ? "basso" : ""}">${c.id === v.conto ? (v.dopo == null ? "–" : fmtE(v.dopo, false)) : ""}</td>`).join("")}${cols.length > 1 ? "<td></td>" : ""}</tr>`);
+    }
+  }
+  const mesi = mesiFino(+rng("cassa", "cmesi"));
+  const cr = cruscotto("cassa", {
+    csaldo: { span: 2, titolo: "Saldo giorno per giorno", sotto: `${S.conto === "tutti" ? "Tutti i conti" : esc(CONTO[S.conto].nome)} · fino al ${fmtD(al, true)}${fut >= 0 && att.length ? " · tratteggio: addebiti delle carte attesi" : ""} · tocca un punto per andare a quel giorno`,
+      corpo: `<div class="grafico"><canvas id="g-cassa"></canvas></div>`, dopo: () => grafico("g-cassa", cfgSaldo(tutti, { fut: att.length ? fut - 1 : -1 })) },
+    cmesi: { span: 1, titolo: "Mese per mese", range: true, sotto: "Entrate e uscite per natura · linea: saldo a fine mese", corpo: `<div class="grafico"><canvas id="g-cassa-mesi"></canvas></div>`, dopo: () => grafico("g-cassa-mesi", cfgMesi(mesi, { legenda: false })) },
+  });
+  const controlli = `<div class="filtri"><div class="segmenti">${[["inizio", "Dal " + fmtD(INIZIO)], ["sett", "Da 7 giorni fa"]].map(([v, n]) => `<button class="${S.cassaDal === v ? "attivo" : ""}" data-a="cassa-dal" data-v="${v}">${n}</button>`).join("")}</div>
+    <label><input type="checkbox" data-c="vuoti" ${S.vuoti ? "checked" : ""}> Mostra i giorni senza movimenti</label></div>`;
+  const html = `${cr.html}
+    <div class="titolo-sezione"><h2>Progressivo: ogni riga con il saldo dopo il movimento</h2><div class="riga"></div></div>
+    ${controlli}
+    <div class="legenda"><span>✓ in banca, confermato</span><span>⧗ arrivato, da confermare in Inbox</span><span>⏸ in attesa in banca</span><span>◌ <i>atteso</i>: addebito della carta scritto da te</span><span><span class="chip" style="background:var(--rosso-tenue);color:var(--rosso)">rosso</span> sotto soglia</span></div>
+    <div class="tabella-box cassa" id="tab-cassa" style="max-height:calc(100vh - 220px)"><table><thead><tr><th>Giorno e voce</th><th>Conto</th><th class="n">Importo</th>${cols.map((c) => `<th class="n">Saldo ${esc(c.nome)}</th>`).join("")}${cols.length > 1 ? '<th class="n">Totale</th>' : ""}</tr></thead><tbody>${righe.join("")}</tbody></table></div>
+    <p class="formula">I movimenti veri dal ${fmtD(INIZIO, true)}. Previsti e scenari arrivano nella v0.3; gli avvisi stanno nella campanella e nella Home.</p>`;
+  return { html, dopo: () => {
+    cr.dopo();
+    const box = $("#tab-cassa"); if (!box) return;
+    const r = S.focus ? box.querySelector(`tr.giorno[data-giorno="${S.focus}"]`) : box.querySelector("tr.giorno.oggi");
+    if (r) { box.scrollTop = r.offsetTop - 120; if (S.focus) box.querySelectorAll(`tr[data-giorno="${S.focus}"]`).forEach((t) => t.classList.add("lampeggia")); }
+    S.focus = null;
+  } };
+}
+
+/* ══════════════ CARTE DI CREDITO ══════════════ */
+function vistaCarte() {
+  const carte = CARTE.filter((k) => S.conto === "tutti" || k.conto_addebito === S.conto);
+  const intro = `<p class="intro">Per ogni carta scrivi a mano il saldo che verrà addebitato (lo vedi nell'app della banca): diventa l'addebito atteso nella cassa. Quando l'addebito vero arriva in Inbox e lo confermi come Carta, il mese si chiude da solo.</p>
+    <div class="banner ambra"><span>▭</span><div class="formula">Gli acquisti fatti con la carta arriveranno in Inbox, da classificare come quelli dei conti, quando ci sarà una fonte che li legge: oggi Lunch Flow non vede le carte di credito.</div></div>`;
+  if (!carte.length) return { html: `${intro}<div class="card vuoto"><div class="grande">▭</div>${CARTE.length ? "Nessuna carta addebitata su questo conto." : "Nessuna carta ancora."}<br><button class="btn prim" style="margin-top:12px" data-a="vai" data-v="impostazioni">Aggiungi una carta in Impostazioni</button></div>` };
+  const m0 = INIZIO.slice(0, 7), m1 = addMesi(OGGI.slice(0, 7), 2);
+  return { html: `${intro}<div class="griglia g2">${carte.map((k) => {
+    const righe = D.carte_mesi.filter((x) => x.carta === k.id), mesi = new Set();
+    for (let m = m0; m <= m1; m = addMesi(m, 1)) mesi.add(m);
+    righe.forEach((x) => mesi.add(x.mese.slice(0, 7)));
+    return `<div class="card"><h3>▭ ${esc(k.nome)} ${k.conto_addebito ? chipConto(k.conto_addebito) : ""}${k.attivo ? "" : ' <span class="tag">spenta</span>'}</h3><div class="sotto">${k.giorno_addebito ? `addebito il ${k.giorno_addebito} di ogni mese` : "giorno di addebito da scrivere in Impostazioni"}${k.conto_addebito ? ` su ${esc(nomeConto(k.conto_addebito))}` : ""}</div>
+    <div class="tabella-box excel"><table><thead><tr><th>Mese</th><th>Addebito il</th><th class="n">Saldo scritto da te</th><th class="n">Addebitato davvero</th><th class="n">Differenza</th></tr></thead><tbody>
+    ${[...mesi].sort().map((m) => { const r = righe.find((x) => x.mese.slice(0, 7) === m), vero = r && r.addebito_id && MID[r.addebito_id] ? -MID[r.addebito_id].cent : null;
+      const d = k.giorno_addebito ? `${m}-${String(Math.min(k.giorno_addebito, +finemese(m + "-01").slice(8))).padStart(2, "0")}` : null;
+      return `<tr><td>${nomeMese(m)}</td><td class="num">${d ? fmtD(d) : "–"}</td>
+        <td class="n">${r && r.addebito_id ? `<span class="num">${fmtE(r.saldo_cent, false)}</span>` : `<input class="cella num" data-c="carta-saldo" data-k="${k.id}" data-m="${m}-01" placeholder="scrivi il saldo" value="${r ? euroCampo(r.saldo_cent) : ""}">`}</td>
+        <td class="n num">${vero != null ? fmtE(vero, false) : r ? `<span class="tag">${d && d < OGGI ? "non ancora arrivato" : "da addebitare"}</span>` : ""}</td>
+        <td class="n num ${vero != null && vero !== r.saldo_cent ? "neg" : ""}">${vero != null ? fmtE(r.saldo_cent - vero) : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`; }).join("")}</div>
+    <p class="formula">L'addebito della carta sul conto è uno spostamento dal conto alla carta: quando arriveranno gli acquisti, saranno loro a contare nelle spese. Per aggiungere una carta, cambiarne il giorno o il conto: <a href="#impostazioni">Impostazioni</a>.</p>` };
+}
+
+/* ══════════════ CONTROLLO E STORICO ══════════════ */
+function vistaControllo() {
+  const lf = contiSel().filter((c) => c.lf_id != null), sy = D.sincronizzazioni, ult = sy[0];
+  const giorni = []; for (let d = INIZIO; d <= OGGI; d = piu(d, 1)) giorni.push(d);
+  const pagina = `<p class="intro">La garanzia che puoi fidarti: a ogni caricamento il saldo dell'app si confronta con quello della banca. Verde: tornano. Rosso: c'è una differenza da spiegare. Grigio: quel giorno qualcosa non era completo (i motivi sono sotto).</p>
+    <div class="griglia g2">${lf.map((c) => { const sem = D.semafori.filter((s) => s.conto === c.id), oggi = sem.find((s) => s.data === OGGI);
+      const motivi = sem.filter((s) => s.colore !== "verde").slice(0, 5);
+      return `<div class="card"><h3>${chipConto(c.id)} Controllo con la banca</h3><div class="sotto">Un quadratino per giorno, dal ${fmtD(INIZIO)} a oggi · si aggiorna a ogni caricamento</div>
+      <div class="semafori">${giorni.map((d) => { const s = sem.find((x) => x.data === d); return `<i class="${s ? { verde: "", rosso: "ko", grigio: "grey" }[s.colore] : "nessuno"}" title="${esc(fmtD(d) + ": " + (s ? s.colore + (s.motivi.length ? " · " + s.motivi.join("; ") : "") : "nessun controllo"))}"></i>`; }).join("")}</div>
+      ${motivi.length ? motivi.map((s) => `<p class="formula">• ${s.colore === "rosso" ? "Rosso" : "Grigio"} il ${fmtD(s.data)}: ${esc(s.motivi.join("; ") || "—")}</p>`).join("") : '<p class="formula">Tutti i controlli registrati sono verdi.</p>'}
+      <div class="campo"><span>Saldo della banca${c.saldo_banca_data ? ` (letto ${c.saldo_banca_data === OGGI ? "oggi" : "il " + fmtD(c.saldo_banca_data)})` : ""}</span><span class="num">${c.saldo_banca == null ? "non letto" : fmtE(c.saldo_banca, false)}</span></div>
+      <div class="campo"><span>Saldo nell'app oggi</span><span class="num">${fmtE(c.saldo_app, false)} ${c.quadra ? '<span class="chip sicura">tornano</span>' : '<span class="chip guardare">non tornano</span>'}</span></div>
+      <div class="campo"><span>Saldo di partenza (al ${fmtD(giornoPrima())})</span><span class="num">${c.apertura_cent == null ? "non ancora calcolato" : fmtE(c.apertura_cent, false)} ${c.apertura_verificata ? '<span class="chip sicura">verificato</span>' : '<a href="#impostazioni" class="tag">da verificare</a>'}</span></div>
+      ${oggi ? "" : '<p class="formula">Oggi il semaforo non è ancora stato calcolato.</p>'}</div>`; }).join("") || '<div class="card vuoto">Nessun conto letto da Lunch Flow.</div>'}</div>
+    <div class="griglia g4 mt">
+      <div class="card kpi"><div class="etichetta">Lunch Flow · ultimo caricamento</div><div class="valore" style="font-size:18px">${ult ? quando(ult.inizio) : "mai"}</div><div class="nota">${ult ? `esito ${esc(ult.esito)} · ${ult.nuovi} nuovi · ${esc(ult.origine)}` : "nessun caricamento ancora"}</div></div>
+      <div class="card kpi"><div class="etichetta">Caricare adesso</div><div style="margin:8px 0 4px"><button class="btn prim" data-a="sincronizza">⟳ Aggiorna ora</button></div><div class="nota">legge da Lunch Flow conti, saldi e movimenti nuovi</div></div></div>
+    <div class="titolo-sezione"><h2>Ultimi caricamenti da Lunch Flow</h2><div class="riga"></div></div>
+    ${sy.length ? `<div class="tabella-box"><table><thead><tr><th>Quando</th><th>Origine</th><th>Esito</th><th class="n">Nuovi</th><th class="n">Righe lette</th><th>Note</th></tr></thead><tbody>
+      ${sy.map((x) => { const dt = x.dettagli || {}, note = [].concat(dt.note || []).filter(Boolean); if (dt.senza_id) note.push(`${dt.senza_id} senza codice, saltati`); if (dt.giroconti) note.push(`${dt.giroconti} giroconti trovati`); if (dt.aggiornati) note.push(`${dt.aggiornati} non più in attesa`);
+        return `<tr><td class="num">${quando(x.inizio)}</td><td>${esc(x.origine)}</td><td><span class="chip ${x.esito === "ok" ? "sicura" : x.esito === "in corso" ? "doppione" : "guardare"}">${esc(x.esito)}</span></td><td class="n num">${x.nuovi}</td><td class="n num">${dt.righe_lette ?? "–"}</td><td class="tag">${esc(note.join(" · "))}</td></tr>`; }).join("")}</tbody></table></div>` : '<div class="card vuoto">Nessun caricamento ancora.</div>'}
+    <div class="titolo-sezione"><h2>Storico delle tue modifiche</h2><div class="riga"></div></div>
+    ${D.operazioni.length ? `<div class="card"><ul class="storia">${D.operazioni.map((o) => `<li><span style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><span style="flex:1;min-width:0">${esc(o.testo)}<br><span class="tag">${quando(o.quando)}${o.annullata ? " · annullata" : ""}</span></span>${o.annullata ? "" : `<button class="btn piccolo" data-a="annulla-op" data-op="${o.id}">↶ Annulla</button>`}</span></li>`).join("")}</ul>
+      <p class="formula">Si annulla prima la più recente sugli stessi movimenti o sullo stesso beneficiario: se serve, l'app te lo dice.</p></div>` : '<div class="card vuoto">Ancora nessuna modifica: conferme, cambi e scarti finiscono qui e si annullano.</div>'}`;
+  return { html: pagina };
+}
+
+/* ══════════════ IMPOSTAZIONI ══════════════ */
+function vistaImpostazioni() {
+  const conti = D.conti.filter((c) => c.tipo !== "carta"), opzConti = (s) => conti.map((c) => `<option value="${c.id}"${c.id === s ? " selected" : ""}>${esc(c.nome)}</option>`).join("");
+  return { html: `<p class="intro">Qui si parametrizza la Tesoreria: conti e soglie, carte, categorie, l'IA che fa le proposte. Ogni cambio si salva subito.</p>
+    <div class="card"><h3>Conti</h3><div class="sotto">Sotto la soglia arriva un avviso. Un conto spento non entra nei saldi e non riceve movimenti nuovi.</div>
+    <div class="tabella-box"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Attivo</th><th class="n">Soglia €</th><th>Colore</th><th class="n">Ordine</th><th>Saldo di partenza</th></tr></thead><tbody>
+    ${conti.map((c) => `<tr><td><input class="cella sx" data-c="conto-nome" data-id="${c.id}" value="${esc(c.nome)}" style="min-width:120px"><span class="tag">${esc(c.banca)}${c.lf_id == null ? " · a mano" : ""}</span></td>
+      <td><select data-c="conto-tipo" data-id="${c.id}">${[["conto", "Conto"], ["prepagata", "Prepagata"], ["paypal", "PayPal"]].map(([v, n]) => `<option value="${v}"${v === c.tipo ? " selected" : ""}>${n}</option>`).join("")}</select></td>
+      <td><input type="checkbox" data-c="conto-attivo" data-id="${c.id}"${c.attivo ? " checked" : ""}></td>
+      <td class="n"><input class="cella num" data-c="conto-soglia" data-id="${c.id}" value="${euroCampo(c.soglia_cent)}" style="width:110px"></td>
+      <td><input type="color" data-c="conto-colore" data-id="${c.id}" value="${esc(/^#[0-9a-f]{6}$/i.test(c.colore) ? c.colore : "#5a8f00")}"></td>
+      <td class="n"><input class="cella num" type="number" data-c="conto-ordine" data-id="${c.id}" value="${c.ordine}" style="width:64px"></td>
+      <td>${c.lf_id == null ? '<span class="tag">—</span>' : c.apertura_cent == null ? '<span class="tag">non ancora calcolato: serve un caricamento completo</span>'
+        : `<span class="num">${fmtE(c.apertura_cent, false)}</span> <span class="tag">al ${fmtD(giornoPrima(), true)}</span><br><label class="tag" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" data-c="conto-verificato" data-id="${c.id}"${c.apertura_verificata ? " checked" : ""}> verificato con l'estratto conto</label>`}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="formula">Il saldo di partenza è quello della banca al giorno prima del ${fmtD(INIZIO, true)}, calcolato al primo caricamento completo. Confrontalo con l'estratto conto: finché non è verificato il semaforo del conto resta grigio (si aggiorna al prossimo caricamento).</p></div>
+
+    <div class="card mt"><h3>Carte di credito</h3><div class="sotto">Il saldo da addebitare lo scrivi ogni mese in <a href="#carte">Carte</a></div>
+    ${CARTE.length ? `<div class="tabella-box"><table><thead><tr><th>Carta</th><th>Addebitata su</th><th class="n">Giorno di addebito</th><th>Attiva</th></tr></thead><tbody>
+      ${CARTE.map((k) => `<tr><td><input class="cella sx" data-c="conto-nome" data-id="${k.id}" value="${esc(k.nome)}" style="min-width:140px"></td><td><select data-c="carta-conto" data-id="${k.id}">${k.conto_addebito ? "" : '<option value="">Scegli…</option>'}${opzConti(k.conto_addebito)}</select></td>
+        <td class="n"><input class="cella num" type="number" min="1" max="31" data-c="carta-giorno" data-id="${k.id}" value="${k.giorno_addebito || ""}" style="width:64px"></td><td><input type="checkbox" data-c="conto-attivo" data-id="${k.id}"${k.attivo ? " checked" : ""}></td></tr>`).join("")}</tbody></table></div>` : '<p class="tag">Nessuna carta ancora.</p>'}
+    <div class="campo-form"><label>Nome<input id="nk-nome" placeholder="es. Carta Fineco" maxlength="60"></label><label>Banca<input id="nk-banca" placeholder="es. Fineco" maxlength="60"></label>
+      <label>Addebitata su<select id="nk-conto">${opzConti(CB[0] && CB[0].id)}</select></label><label>Giorno di addebito<input id="nk-giorno" type="number" min="1" max="31" value="10" style="width:80px"></label>
+      <button class="btn prim" data-a="carta-nuova" style="align-self:flex-end">＋ Aggiungi la carta</button></div>
+    <p class="formula">Una carta aggiunta non si cancella: se non la usi più, spegnila.</p></div>
+
+    <div class="griglia g2 mt">
+      <div class="card"><h3>Categorie</h3><div class="sotto">Le categorie che vedi nei menu</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${D.categorie.map((c) => `<span class="chip cat">${esc(c)}</span>`).join("")}</div>
+        <div class="campo-form"><input id="cat-nuova" placeholder="Nuova categoria" maxlength="60"><button class="btn" data-a="cat-nuova">＋ Aggiungi</button></div></div>
+      <div class="card"><h3>IA delle proposte</h3><div class="sotto">Chi propone natura e categoria per i beneficiari mai visti. In Inbox resta l'etichetta «proposta di …».</div>
+        <div class="segmenti">${["Claude", "GPT", "Nessuna"].map((x) => `<button class="${D.config.ia === x ? "attivo" : ""}" data-a="ia" data-v="${x}">${x}</button>`).join("")}</div>
+        <p class="formula">«Nessuna»: le proposte vengono solo dalle tue conferme e dalle regole.</p></div>
+      <div class="card"><h3>Data di inizio</h3><div class="sotto">Da qui i movimenti entrano nell'app</div><div class="campo"><span>Inizio</span><span><b>${fmtD(INIZIO, true)}</b> <span class="tag">non si cambia da qui</span></span></div></div>
+      <div class="card"><h3>Riquadri e accesso</h3><div class="sotto">La disposizione dei riquadri resta su questo browser</div>
+        <div class="campo"><span>Home e Cassa</span><button class="btn piccolo" data-a="riquadri-ripristina">Rimetti i riquadri come all'inizio</button></div>
+        <div class="campo"><span>Accesso${D.config.email ? ` · ${esc(D.config.email)}` : ""}</span><button class="btn piccolo" data-a="esci">Esci</button></div></div>
+    </div>` };
+}
+// un cambio di impostazione si annulla rimettendo il valore di prima
+function imposta(id, campo, nuovo, vecchio, msg) {
+  fa(async () => {
+    await rpcImposta({ conti: [{ id, [campo]: nuovo }] });
+    return { msg, annulla: vecchio === undefined ? null : async () => { await rpcImposta({ conti: [{ id, [campo]: vecchio }] }); return { msg: "Rimesso com'era" }; } };
+  });
+}
+
+const VISTE = { home: vistaHome, tutto: vistaTutto, inbox: vistaInbox, movimenti: vistaMovimenti, cassa: vistaCassa, carte: vistaCarte, controllo: vistaControllo, impostazioni: vistaImpostazioni };
+
+/* ══════════════ CASSETTO ══════════════ */
+function apriCassetto(titolo, html) { $("#cassetto-titolo").textContent = titolo; $("#cassetto-corpo").innerHTML = html; $("#cassetto").classList.add("aperto"); $("#cassetto").setAttribute("aria-hidden", "false"); }
+function chiudiCassetto() { S.cassetto = null; S.movCambio = null; const c = $("#cassetto"); c.classList.remove("aperto"); c.setAttribute("aria-hidden", "true"); }
+function riapriCassetto() { const c = S.cassetto; if (c.tipo === "avvisi") return cassettoAvvisi(); if (c.tipo === "mov") cassettoMov(c.id); }
+const altriSerie = (m) => D.movimenti.filter((x) => x.id !== m.id && (x.stato === "libro" || x.stato === "inbox") && !x.coppia && x.badge !== "doppione" && x.chiave === m.chiave).length;
+async function cassettoMov(id) {
+  const m = MID[id]; if (!m) return chiudiCassetto();
+  S.cassetto = { tipo: "mov", id };
+  const c = S.movCambio && S.movCambio.id === m.id ? S.movCambio : null, n = c ? c.nat : m.natura, k = c ? c.cat : m.categoria, te = c ? c.tipo : m.tipo_entrata;
+  const modificabile = m.stato === "libro" && !m.coppia;
+  const serie = c ? altriSerie(m) : 0;
+  const cambio = modificabile ? `<div class="campo"><span>Natura e categoria</span><span class="scelte"><select data-c="mov-nat" data-id="${m.id}" class="sel-nat n-${nat(n)[0]}">${NATURE.filter((x) => x !== "Giroconto").map((x) => `<option${x === n ? " selected" : ""}>${x}</option>`).join("")}</select><select data-c="mov-cat" data-id="${m.id}">${k ? "" : '<option value="">Scegli…</option>'}${opts(categorie(), k)}</select>${n === "Entrata" ? `<select data-c="mov-tipo" data-id="${m.id}">${TIPI_ENTRATA.map(([v, t]) => `<option value="${v}"${v === (te || "Varie") ? " selected" : ""}>${t}</option>`).join("")}</select>` : ""}</span></div>
+      ${c && (serie || c.serve) ? bloccoSerie(m, { r: { natura: m.natura, categoria: m.categoria, tipo_entrata: m.tipo_entrata }, n: serie }, n, k, n === "Entrata" ? te || "Varie" : null, "mov-ambito", null, c.serve) : ""}`
+    : `<div class="campo"><span>Natura e categoria</span><span>${giroconto(m) ? chipNat("Giroconto") : `${chipNat(m.natura)} ${esc(m.categoria || "")}${m.tipo_entrata ? ` <span class="tag">${esc(m.tipo_entrata)}</span>` : ""}`}</span></div>`;
+  const testa = `${[["Data", fmtD(m.data, true)], ["Conto", chipConto(m.conto)], ["Importo", `<b class="num ${m.cent > 0 ? "pos" : ""}">${fmtE(m.cent)}</b>`], ["Beneficiario", esc(titoloMov(m))], ["Descrizione della banca", esc(m.descr || "—")],
+    ["Stato", m.in_attesa ? '<span class="chip stima">in attesa in banca</span>' : m.stato === "libro" ? '<span class="chip sicura">confermato</span>' : m.stato === "scartato" ? '<span class="chip doppione">scartato</span>' : '<span class="chip stima">da confermare in Inbox</span>'],
+    ["Saldo del conto dopo", m.in_attesa || m.stato === "scartato" ? "–" : `<span class="num">${fmtE(DOPO[m.id], false)}</span>`]].map(([a, b]) => `<div class="campo"><span>${a}</span><span>${b}</span></div>`).join("")}
+    ${cambio}
+    ${m.stato === "inbox" ? '<button class="btn prim" data-a="vai" data-v="inbox" style="margin-top:10px">Confermalo in Inbox</button>' : ""}
+    ${m.coppia && m.stato === "libro" ? '<p class="formula">Giroconto confermato tra due tuoi conti: non è né spesa né entrata. Se era sbagliato, annulla la conferma in Controllo e storico.</p>' : ""}
+    <h4>Storia</h4>`;
+  apriCassetto(titoloMov(m), testa + '<p class="tag" id="storia-carico">Carico la storia…</p>');
+  try {
+    const st = await rpc("storia_di", { mid: m.id });
+    if (!S.cassetto || S.cassetto.id !== id) return;
+    $("#cassetto-corpo").innerHTML = testa + (st.length ? `<ul class="storia">${st.slice().reverse().map((x) => `<li>${esc(x.testo)}<br><span class="tag">${quando(x.quando)}</span></li>`).join("")}</ul>` : '<span class="tag">Nessuna storia.</span>');
+  } catch (e) { const p = $("#storia-carico"); if (p) p.textContent = "Non riesco a leggere la storia: " + e.message; }
+}
+function cambiaMov(m, c, ambito) {
+  fa(async () => {
+    try {
+      const te = c.nat === "Entrata" ? c.tipo || "Varie" : null;
+      const r = await rpc("cambia", { mid: m.id, natura_n: c.nat, categoria_n: c.cat, tipo_entrata_n: te, ambito: ambito || null });
+      S.movCambio = null;
+      return { msg: ambito === "serie" ? `Cambiata tutta la serie: anche i prossimi arriveranno come ${descrNat(c.nat, c.cat, te)}` : "Cambiato: resta nella storia", annulla: annullaOp(r.operazione) };
+    } catch (e) {
+      if (/serve_ambito/.test(e.grezzo || e.message)) { S.movCambio = Object.assign({}, c, { serve: true }); return { msg: MSG_SERIE + "." }; }
+      throw e;
+    }
+  });
+}
+
+/* ══════════════ EVENTI ══════════════ */
+async function sincronizza() {
+  await fa(async () => {
+    let r, j = null;
+    try { r = await fetch(`${CFG.url}/functions/v1/tesoreria-sync`, { method: "POST", headers: { apikey: CFG.apikey, Authorization: "Bearer " + await gettone(), "Content-Type": "application/json" }, body: "{}" }); }
+    catch (e) { throw new Error("Non riesco a raggiungere il caricamento: controlla la connessione."); }
+    try { j = await r.json(); } catch (e) { }
+    if (!r.ok) throw new Error("Caricamento non riuscito: " + messaggioErrore(j, r.status));
+    return { msg: `Caricamento fatto: ${j && j.nuovi != null ? j.nuovi : 0} ${j && j.nuovi === 1 ? "movimento nuovo" : "movimenti nuovi"}${j && j.completo === false ? " · lettura incompleta, guarda Controllo" : ""}` };
+  });
+}
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-a]"); if (!el) return;
+  if (el.tagName === "TR" && e.target.closest("select,input,button,a,label")) return;
+  const d = el.dataset, m = d.id ? MID[+d.id] : null;
+  switch (d.a) {
+    case "vai": chiudiCassetto(); location.hash = "#" + d.v; return;
+    case "vai-giorno": chiudiCassetto(); return vaiGiorno(d.d);
+    case "riprova": return entra();
+    case "esci": return esci();
+    case "conto": S.conto = d.v === "tutti" ? "tutti" : +d.v; return render();
+    case "torta": S.torta = d.v; return render();
+    case "chiudi": return chiudiCassetto();
+    case "avvisi": return cassettoAvvisi();
+    case "range": S.range[d.w] = d.v; salvaLayout(); return render();
+    case "pin": S.pin[d.w] = !S.pin[d.w]; salvaLayout(); render(); return avviso(S.pin[d.w] ? "Riquadro fissato in alto" : "Riquadro sbloccato");
+    case "annulla-avviso": { const fn = S.annullaFn; S.annullaFn = null; $("#avviso").classList.remove("visibile"); if (fn) fa(fn); return; }
+    case "annulla-op": return fa(annullaOp(+d.op));
+    case "sincronizza": chiudiCassetto(); return sincronizza();
+    case "apri-mov": S.movCambio = null; return cassettoMov(+d.id);
+    case "tutto-mesi": S.t.vista = "tabella"; S.t.passo = "mese"; location.hash = "#tutto"; return;
+    case "tutto-vista": S.t.vista = d.v; return render();
+    case "tutto-passo": S.t.passo = d.v; return render();
+    case "t-rapido": S.t.rapido = d.v; return render();
+    case "t-pulisci": Object.assign(S.t, { nat: "", cat: "", q: "", stato: "" }); return render();
+    case "m-rapido": S.m.rapido = d.v; return render();
+    case "m-pulisci": Object.assign(S.m, { data: "", descr: "", nat: "", cat: "", imp: "", stato: "" }); return render();
+    case "m-natura": S.m.nat = S.m.nat === d.v ? "" : d.v; return render();
+    case "vista-mov": S.m.vista = d.v; return render();
+    case "ser-vedi": S.m.vista = "elenco"; Object.assign(S.m, { data: "", descr: d.v, nat: "", cat: "", imp: "", stato: "" }); return render();
+    case "cassa-dal": S.cassaDal = d.v; return render();
+    case "vista-inbox": S.vistaInbox = d.v; return render();
+    case "inb-apri": S.inbAperto = !S.inbAperto; return render();
+    case "conferma": { if (!m) return; return conferma([m], () => m.coppia ? `Confermato il giroconto ${daA(m)}, tutti e due i lati` : `Confermato «${esc(titoloMov(m))}» · ${descrNat(natInb(m), catInb(m), tipoInb(m))}`); }
+    case "sicure": { const l = listaInbox().filter((x) => SICURI.includes(x.badge) && confermabile(x)); if (!l.length) return; return conferma(l, (r) => `Confermati ${r.confermati} movimenti sicuri`); }
+    case "spuntate": { const l = listaInbox().filter((x) => confermabile(x) && (S.spunta[x.id] !== undefined ? S.spunta[x.id] : SICURI.includes(x.badge))); if (!l.length) return; return conferma(l, (r) => `Confermati ${r.confermati} movimenti`); }
+    case "inb-ambito": {
+      if (!m) return;
+      const sl = S.sel[m.id] = S.sel[m.id] || {};
+      if (d.v === "lascia") { const r = D.regole[m.chiave]; S.sel[m.id] = r ? { nat: r.natura, cat: r.categoria, tipo: r.tipo_entrata } : {}; }
+      else sl.ambito = d.v;
+      const a = S.attesa;
+      if (a && a.ids.includes(m.id)) {
+        if (d.v === "lascia") { a.scelte = a.scelte.filter((x) => x.id !== m.id || (Object.assign(x, sceltaDi(m)), true)); }
+        a.scelte.forEach((x) => { if (x.id === m.id && d.v !== "lascia") x.ambito = d.v; });
+        const pronte = a.ids.every((id) => { const x = a.scelte.find((y) => y.id === id); return x && (x.ambito || !serieInb(MID[id])); });
+        if (pronte) { const l = a.scelte.map((x) => MID[x.id]); return confermaScelte(l, a.scelte, (r) => r.confermati > 1 || l.length > 1 ? `Confermati ${r.confermati} movimenti` : `Confermato «${esc(titoloMov(l[0]))}»${d.v === "serie" ? " per tutta la serie" : d.v === "solo" ? ", solo questo" : ""}`); }
+      }
+      return render();
+    }
+    case "scarta": if (!m) return; return fa(async () => { const r = await rpc("scarta", { mid: m.id }); return { msg: "Doppione scartato: non entra nei saldi", annulla: annullaOp(r.operazione) }; });
+    case "tieni": if (!m) return; return fa(async () => { const r = await rpc("tieni", { mid: m.id }); return { msg: "Tenuto: ora è tra quelli da guardare", annulla: annullaOp(r.operazione) }; });
+    case "no-giro": if (!m) return; return fa(async () => { const r = await rpc("non_giroconto", { mid: m.id }); return { msg: "Separati in due movimenti da guardare", annulla: annullaOp(r.operazione) }; });
+    case "nuova-cat-no": S.nuovaCat = null; return render();
+    case "nuova-cat-inb": { const i = $("#nc-" + d.id), n = i ? i.value.trim() : ""; if (!n) return; const id = +d.id;
+      return fa(async () => { await rpcImposta({ categoria_nuova: n }); (S.sel[id] = S.sel[id] || {}).cat = n; S.nuovaCat = null; return { msg: `Categoria «${esc(n)}» creata` }; }); }
+    case "cat-nuova": { const n = $("#cat-nuova").value.trim(); if (!n) return; return fa(async () => { await rpcImposta({ categoria_nuova: n }); return { msg: `Categoria «${esc(n)}» aggiunta` }; }); }
+    case "ia": { const prima = D.config.ia; if (prima === d.v) return; return fa(async () => { await rpcImposta({ ia: d.v }); return { msg: d.v === "Nessuna" ? "Nessuna IA: le proposte vengono solo dalle tue conferme e dalle regole" : `Le proposte nuove le fa ${esc(d.v)}`, annulla: async () => { await rpcImposta({ ia: prima }); return { msg: "Rimesso com'era" }; } }; }); }
+    case "carta-nuova": {
+      const nome = $("#nk-nome").value.trim(), banca = $("#nk-banca").value.trim(), conto = +$("#nk-conto").value, g = +$("#nk-giorno").value;
+      if (!nome || !conto || !(g >= 1 && g <= 31)) return avviso("Servono nome, conto di addebito e un giorno tra 1 e 31", null, true);
+      return fa(async () => { await rpcImposta({ carta: { nome, banca: banca || nomeConto(conto), conto_addebito: conto, giorno_addebito: g } }); return { msg: `Carta «${esc(nome)}» aggiunta: scrivi il saldo in Carte` }; });
+    }
+    case "riquadri-ripristina": S.layout = {}; S.pin = {}; S.range = {}; salvaLayout(); return avviso("Riquadri come all'inizio");
+    case "mov-ambito": {
+      if (!m) return;
+      const c = S.movCambio; if (d.v === "lascia" || !c) { S.movCambio = null; return cassettoMov(m.id); }
+      return cambiaMov(m, c, d.v);
+    }
+  }
+});
+document.addEventListener("change", (e) => {
+  const el = e.target, d = el.dataset; if (!d.c) return;
+  const m = d.id ? MID[+d.id] : null, k = d.id ? CONTO[+d.id] : null;
+  const toglieAttesa = (id) => { if (S.attesa && S.attesa.ids.includes(id)) S.attesa = null; };
+  switch (d.c) {
+    case "vuoti": S.vuoti = el.checked; return render();
+    case "inb-nat": { const s = S.sel[m.id] = S.sel[m.id] || {}; s.nat = el.value; delete s.ambito; toglieAttesa(m.id);
+      if (el.value === "Giroconto") s.cat = "Giroconto"; else if (catInb(m) === "Giroconto") s.cat = null;
+      if (el.value === "Carta" && !catInb(m)) s.cat = "Carta di credito";
+      return render(); }
+    case "inb-cat": if (el.value === "__nuova") { S.nuovaCat = m.id; render(); const i = $("#nc-" + m.id); if (i) i.focus(); return; }
+      { const s = S.sel[m.id] = S.sel[m.id] || {}; s.cat = el.value || null; delete s.ambito; toglieAttesa(m.id); return render(); }
+    case "inb-tipo": { const s = S.sel[m.id] = S.sel[m.id] || {}; s.tipo = el.value; delete s.ambito; toglieAttesa(m.id); return render(); }
+    case "inb-carta": (S.sel[m.id] = S.sel[m.id] || {}).carta = el.value ? +el.value : null; return render();
+    case "inb-spunta": S.spunta[m.id] = el.checked; return render();
+    case "t-conto": case "m-conto": S.conto = el.value === "tutti" ? "tutti" : +el.value; return render();
+    case "t-nat": S.t.nat = el.value; return render();
+    case "t-cat": S.t.cat = el.value; return render();
+    case "t-stato": S.t.stato = el.value; return render();
+    case "t-dal": case "t-al": if (!el.value) return; S.t.rapido = ""; S.t[d.c.slice(2)] = el.value; return render();
+    case "m-dal": case "m-al": if (!el.value) return; S.m.rapido = ""; S.m[d.c.slice(2)] = el.value; return render();
+    case "m-data": S.m.data = el.value; return render();
+    case "m-nat": S.m.nat = el.value; return render();
+    case "m-cat": S.m.cat = el.value; return render();
+    case "m-stato": S.m.stato = el.value; return render();
+    case "ser-nat": return cambiaSerie(d.k, "nat", el.value);
+    case "ser-cat": return cambiaSerie(d.k, "cat", el.value);
+    case "ser-tipo": return cambiaSerie(d.k, "tipo", el.value);
+    case "mov-nat": case "mov-cat": case "mov-tipo": {
+      const c = S.movCambio && S.movCambio.id === m.id ? S.movCambio : { id: m.id, nat: m.natura, cat: m.categoria, tipo: m.tipo_entrata };
+      c.serve = false;
+      if (d.c === "mov-nat") { c.nat = el.value; if (c.nat === "Carta" && !c.cat) c.cat = "Carta di credito"; c.tipo = c.nat === "Entrata" ? c.tipo || "Varie" : null; }
+      else if (d.c === "mov-cat") c.cat = el.value || null; else c.tipo = el.value;
+      if (c.nat === m.natura && c.cat === m.categoria && (c.nat !== "Entrata" || (c.tipo || "Varie") === (m.tipo_entrata || "Varie"))) { S.movCambio = null; return cassettoMov(m.id); }
+      if (!c.cat) { S.movCambio = c; cassettoMov(m.id); return avviso("Scegli la categoria", null, true); }
+      if (altriSerie(m)) { S.movCambio = c; return cassettoMov(m.id); }
+      S.movCambio = c; return cambiaMov(m, c, null);
+    }
+    case "conto-soglia": { const v = euroDa(el.value); if (!(v >= 0)) { avviso("Soglia non valida: scrivi un importo, per esempio 500,00", null, true); return render(); }
+      if (v === k.soglia_cent) return; return imposta(k.id, "soglia_cent", v, k.soglia_cent, `Soglia di ${esc(k.nome)}: ${fmtE(v, false)}`); }
+    case "conto-nome": { const v = el.value.trim(); if (!v || v === k.nome) return render(); return imposta(k.id, "nome", v, k.nome, `Nome cambiato in «${esc(v)}»`); }
+    case "conto-tipo": return imposta(k.id, "tipo", el.value, k.tipo, `${esc(k.nome)}: tipo ${esc(el.value)}`);
+    case "conto-attivo": return imposta(k.id, "attivo", el.checked, k.attivo, el.checked ? `${esc(k.nome)} acceso` : `${esc(k.nome)} spento: non entra più nei saldi`);
+    case "conto-colore": return imposta(k.id, "colore", el.value, k.colore, `Colore di ${esc(k.nome)} cambiato`);
+    case "conto-ordine": { const v = parseInt(el.value, 10); if (!Number.isFinite(v)) return render(); return imposta(k.id, "ordine", v, k.ordine, "Ordine cambiato"); }
+    case "conto-verificato": return imposta(k.id, "apertura_verificata", el.checked, k.apertura_verificata, el.checked ? `Saldo di partenza di ${esc(k.nome)} verificato: il semaforo si aggiorna al prossimo caricamento` : `Saldo di partenza di ${esc(k.nome)} di nuovo da verificare`);
+    case "carta-conto": if (!el.value) return; return imposta(k.id, "conto_addebito", +el.value, k.conto_addebito || undefined, `${esc(k.nome)}: addebitata su ${esc(nomeConto(+el.value))}`);
+    case "carta-giorno": { const v = parseInt(el.value, 10); if (!(v >= 1 && v <= 31)) { avviso("Il giorno va da 1 a 31", null, true); return render(); } return imposta(k.id, "giorno_addebito", v, k.giorno_addebito || undefined, `${esc(k.nome)}: addebito il ${v}`); }
+    case "carta-saldo": {
+      const id = +d.k, mese = d.m, t = el.value.trim(), v = t ? euroDa(t) : null;
+      if (v !== null && !(v >= 0)) { avviso("Importo non valido: per esempio 612,35", null, true); return render(); }
+      const r = D.carte_mesi.find((x) => x.carta === id && x.mese.slice(0, 7) === mese.slice(0, 7)), prima = r ? r.saldo_cent : null;
+      if (v === prima) return;
+      return fa(async () => {
+        await rpc("carta_mese", { p_carta: id, p_mese: mese, p_saldo: v });
+        return { msg: `${esc(nomeConto(id))}, ${nomeMese(mese.slice(0, 7))}: ${v == null ? "saldo tolto" : "addebito atteso " + fmtE(v, false)}`, annulla: async () => { await rpc("carta_mese", { p_carta: id, p_mese: mese, p_saldo: prima }); return { msg: "Rimesso com'era" }; } };
+      });
+    }
+  }
+});
+document.addEventListener("input", (e) => {
+  const el = e.target, c = el.dataset.c;
+  if (c !== "t-q" && c !== "m-descr" && c !== "m-imp") return;
+  if (c === "t-q") S.t.q = el.value; else if (c === "m-descr") S.m.descr = el.value; else S.m.imp = el.value;
+  const pos = el.selectionStart; render();
+  const n = document.querySelector(`[data-c="${c}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") chiudiCassetto();
+  if (e.key === "Enter" && e.target.id && e.target.id.startsWith("nc-")) { e.preventDefault(); const b = document.querySelector(`[data-a="nuova-cat-inb"][data-id="${e.target.id.slice(3)}"]`); if (b) b.click(); }
+  if (e.key === "Enter" && e.target.classList.contains("cella")) e.target.blur();
+});
+
+/* Trascinamento dei riquadri: si prende ⠿ e si lascia su un altro riquadro della stessa pagina */
+document.addEventListener("mousedown", (e) => { const h = e.target.closest && e.target.closest(".w-maniglia"); if (h) h.closest(".widget").draggable = true; });
+document.addEventListener("mouseup", () => document.querySelectorAll(".widget[draggable='true']").forEach((w) => w.draggable = false));
+document.addEventListener("dragstart", (e) => {
+  const w = e.target.classList && e.target.classList.contains("widget") ? e.target : null; if (!w) return;
+  S.dragW = { pag: w.dataset.pag, id: w.dataset.w }; w.classList.add("trascinato"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", w.dataset.w);
+});
+document.addEventListener("dragover", (e) => {
+  if (!S.dragW) return; const w = e.target.closest && e.target.closest(".widget"); if (!w || w.dataset.pag !== S.dragW.pag) return;
+  e.preventDefault(); document.querySelectorAll(".bersaglio").forEach((x) => x !== w && x.classList.remove("bersaglio")); if (w.dataset.w !== S.dragW.id) w.classList.add("bersaglio");
+});
+document.addEventListener("drop", (e) => {
+  if (!S.dragW) return; const src = S.dragW; S.dragW = null; const w = e.target.closest && e.target.closest(".widget");
+  if (!w || w.dataset.pag !== src.pag || w.dataset.w === src.id) return render();
+  e.preventDefault();
+  const cur = [...document.querySelectorAll(`.cruscotto[data-pag="${src.pag}"] > .widget`)].map((x) => x.dataset.w), da = cur.indexOf(src.id), a = cur.indexOf(w.dataset.w);
+  cur.splice(da, 1); cur.splice(a, 0, src.id); S.layout[src.pag] = cur; salvaLayout(); render();
+  avviso(S.pin[src.pag + ":" + src.id] || !S.pin[src.pag + ":" + w.dataset.w] ? "Riquadro spostato" : "Riquadro spostato: i riquadri fissati 📌 restano comunque in alto");
+});
+document.addEventListener("dragend", () => { S.dragW = null; document.querySelectorAll(".trascinato,.bersaglio").forEach((x) => x.classList.remove("trascinato", "bersaglio")); document.querySelectorAll(".widget[draggable='true']").forEach((w) => w.draggable = false); });
+
+function daHash() { const p = location.hash.slice(1); S.pagina = PAGINE[p] ? p : "home"; chiudiCassetto(); render(); window.scrollTo(0, 0); }
+window.addEventListener("hashchange", daHash);
+
+/* ══════════════ AVVIO ══════════════ */
+(function avvio() {
+  const p = location.hash.slice(1); S.pagina = PAGINE[p] ? p : "home";
+  SESS = CFG.token ? { access_token: CFG.token, fissa: true } : leggiLS(K_SESSIONE);
+  if (!SESS || !SESS.access_token) return mostraAccesso();
+  entra();
+})();
+</script>
+</body>
+</html>
