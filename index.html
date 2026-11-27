@@ -302,6 +302,10 @@ tr.spento td{opacity:.6}
 const CFG = Object.assign({ url: "https://icsafmrkndgdksybagky.supabase.co", apikey: "sb_publishable_qepor5YUws50rdfXIRzV4g_FRHem8Z_" }, window.TESORERIA_CONFIG || {});
 const K_SESSIONE = "tesoreria-sessione", K_RIQUADRI = "tesoreria-riquadri";
 let SESS = null;
+// Generazione della sessione: «Esci» la fa avanzare, e ogni risposta arrivata dopo (rinnovo, lettura, azione) viene buttata.
+let GEN = 0;
+class Uscito extends Error { constructor() { super("Sei uscito."); this.uscito = true; } }
+const vivo = (g) => { if (g !== GEN || !SESS) throw new Uscito(); };
 const leggiLS = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
 const scriviLS = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
 
@@ -322,14 +326,18 @@ async function chiediAccesso(tipo, corpo) {
 }
 async function rinnova() {
   if (!SESS || !SESS.refresh_token) throw new Error("La sessione è scaduta: entra di nuovo.");
-  SESS = await chiediAccesso("refresh_token", { refresh_token: SESS.refresh_token });
+  const g = GEN;
+  const nuova = await chiediAccesso("refresh_token", { refresh_token: SESS.refresh_token });
+  vivo(g);   // se nel frattempo Diego è uscito, la sessione nuova non si salva
+  SESS = nuova;
   scriviLS(K_SESSIONE, SESS);
 }
 async function gettone() {
   if (!SESS) throw new Error("Serve l'accesso.");
   if (!SESS.fissa && SESS.expires_at && SESS.expires_at - 60 < Date.now() / 1000) {
-    try { await rinnova(); } catch (e) { esci(e.message); throw e; }
+    try { await rinnova(); } catch (e) { if (!e.uscito) esci(e.message); throw e; }
   }
+  if (!SESS) throw new Uscito();
   return SESS.access_token;
 }
 function messaggioErrore(j, stato) {
@@ -340,12 +348,14 @@ function messaggioErrore(j, stato) {
 }
 async function chiama(percorso, corpo, giro = 0) {
   let r;
+  const g = GEN;
   const h = { apikey: CFG.apikey, Authorization: "Bearer " + await gettone(), "Content-Type": "application/json", "Content-Profile": "tesoreria", "Accept-Profile": "tesoreria" };
   try { r = await fetch(CFG.url + percorso, { method: "POST", headers: h, body: JSON.stringify(corpo || {}) }); }
   catch (e) { throw new Error("Non riesco a raggiungere il server: controlla la connessione."); }
   const testo = await r.text();
+  vivo(g);   // risposta arrivata dopo «Esci»: non si usa
   let j = null; try { j = testo ? JSON.parse(testo) : null; } catch (e) { }
-  if (r.status === 401 && !giro && SESS && SESS.refresh_token) { try { await rinnova(); } catch (e) { esci(e.message); throw e; } return chiama(percorso, corpo, 1); }
+  if (r.status === 401 && !giro && SESS && SESS.refresh_token) { try { await rinnova(); } catch (e) { if (!e.uscito) esci(e.message); throw e; } return chiama(percorso, corpo, 1); }
   if (r.status === 401) { esci("La sessione è scaduta: entra di nuovo."); throw new Error("La sessione è scaduta: entra di nuovo."); }
   if (!r.ok) { const e = new Error(messaggioErrore(j, r.status)); e.grezzo = (j && j.message) || ""; throw e; }
   return j;
@@ -359,7 +369,9 @@ function mostraAccesso(errore = "") {
   document.body.dataset.stato = "accesso";
 }
 function esci(motivo = "") {
-  const s = SESS; SESS = null; D = null; scriviLS(K_SESSIONE, null); CFG.token = null;
+  GEN++;
+  const s = SESS; SESS = null; D = null; S.occupato = false; S.attesa = null;
+  $("#vista").innerHTML = ""; distruggi(); scriviLS(K_SESSIONE, null); CFG.token = null;
   if (s && s.refresh_token) fetch(`${CFG.url}/auth/v1/logout`, { method: "POST", headers: { apikey: CFG.apikey, Authorization: "Bearer " + s.access_token } }).catch(() => { });
   mostraAccesso(motivo);
 }
@@ -368,7 +380,10 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const b = $("#login-entra"); b.disabled = true; $("#login-errore").textContent = "";
   try {
-    SESS = await chiediAccesso("password", { email: $("#login-email").value.trim(), password: $("#login-password").value });
+    const g = GEN;
+    const nuova = await chiediAccesso("password", { email: $("#login-email").value.trim(), password: $("#login-password").value });
+    if (g !== GEN) return;
+    SESS = nuova;
     scriviLS(K_SESSIONE, SESS);
     try { await rpc("rivendica"); }
     catch (x) { const m = x.message; esci(); return mostraAccesso(/non può usare/.test(m) ? "Questo accesso non è autorizzato per la Tesoreria." : m); }
@@ -382,7 +397,7 @@ async function entra() {
   document.body.dataset.stato = "carico";
   try { await ricarica(); }
   catch (e) {
-    if (!SESS) return;
+    if (!SESS || e.uscito) return;
     $("#vista").innerHTML = `<div class="card vuoto"><div class="grande">⚠</div><b>Non riesco a leggere i dati.</b><br>${esc(e.message)}<br><button class="btn prim" style="margin-top:12px" data-a="riprova">Riprova</button></div>`;
     document.body.dataset.stato = "pronto";
   }
@@ -490,8 +505,11 @@ const salvaLayout = () => scriviLS(K_RIQUADRI, { layout: S.layout, pin: S.pin, r
 
 /* ══════════════ AZIONI SUL DATABASE ══════════════ */
 async function ricarica() {
+  const g = GEN;
   document.body.dataset.stato = "carico";
-  D = await rpc("dati");
+  const d = await rpc("dati");
+  vivo(g);
+  D = d;
   costruisci();
   render();
   document.body.dataset.stato = "pronto";
@@ -505,9 +523,9 @@ async function fa(fn) {
     await ricarica();
     if (r && r.msg) avviso(r.msg, r.annulla);
   } catch (e) {
-    if (!SESS) return;
+    if (!SESS || e.uscito) return;
     render(); avviso(esc(e.message), null, true);
-  } finally { S.occupato = false; if (SESS) document.body.dataset.stato = "pronto"; }
+  } finally { if (SESS) { S.occupato = false; document.body.dataset.stato = "pronto"; } }
 }
 const annullaOp = (op) => async () => { const r = await rpc("annulla", { op }); return { msg: `Annullato: «${esc(r.testo)}»` }; };
 
@@ -563,7 +581,7 @@ function cfgSaldo(g, { fut = -1, clic = true } = {}) {
 function cfgMesi(mesi, { legenda = true } = {}) {
   const per = {};
   for (const m of CONTA) {
-    const k = m.data.slice(0, 7); if (!mesi.includes(k) || giroconto(m) || (S.conto !== "tutti" && m.conto !== S.conto)) continue;
+    const k = m.data.slice(0, 7); if (m.data > OGGI || !mesi.includes(k) || giroconto(m) || (S.conto !== "tutti" && m.conto !== S.conto)) continue;   // fino a oggi
     const n = m.natura || ""; per[n] = per[n] || {}; per[n][k] = (per[n][k] || 0) + m.cent;
   }
   const fineM = (k) => val(giorno(finemese(k + "-01") < OGGI ? finemese(k + "-01") : OGGI));
@@ -946,14 +964,15 @@ async function confermaScelte(l, scelte, testo) {
     await ricarica();
     avviso(testo(r), annullaOp(r.operazione));
   } catch (e) {
+    if (e.uscito || !SESS) return;
     const g = /serve_ambito:([\d,]+)/.exec(e.grezzo || e.message);
     if (g) {
       // il database chiede «solo questo o tutta la serie» sulle righe indicate: si risponde e si rimanda
       S.attesa = { ids: g[1].split(",").map(Number), scelte };
       if (S.attesa.ids.some((id) => SICURI.includes((MID[id] || {}).badge))) S.inbAperto = true;
       render(); avviso(MSG_SERIE + ".");
-    } else { render(); avviso(esc(e.message), null, true); }
-  } finally { S.occupato = false; if (SESS) document.body.dataset.stato = "pronto"; }
+    } else if (SESS && !e.uscito) { render(); avviso(esc(e.message), null, true); }
+  } finally { if (SESS) { S.occupato = false; document.body.dataset.stato = "pronto"; } }
 }
 function conferma(l, testo) {
   const err = controllaScelte(l);
@@ -1047,17 +1066,18 @@ function attesiCarte() {
   }
   return out.sort((a, b) => a.data.localeCompare(b.data));
 }
+// saldo di un giorno = movimenti veri fino a quel giorno (anche con data dopo oggi) + addebiti attesi delle carte dopo oggi, fino a quel giorno
 function giorniCassa(dal, al) {
-  const att = attesiCarte(), out = [];
-  let s = { ...giorno(OGGI).saldo };
+  const att = attesiCarte(), out = [], cum = {};
+  CB.forEach((c) => cum[c.id] = 0);
   for (let d = dal; d <= al; d = piu(d, 1)) {
-    const voci = [];
-    MOV.filter((m) => m.data === d && m.stato !== "scartato").forEach((m) => voci.push({ tipo: m.in_attesa ? "sospeso" : m.stato === "inbox" ? "inbox" : "libro", m, conto: m.conto, cent: m.cent, dopo: m.in_attesa ? null : DOPO[m.id] }));
+    const voci = [], prima = { ...cum }, base = giorno(d).saldo;
+    MOV.filter((m) => m.data === d && m.stato !== "scartato").forEach((m) => voci.push({ tipo: m.in_attesa ? "sospeso" : m.stato === "inbox" ? "inbox" : "libro", m, conto: m.conto, cent: m.cent, dopo: m.in_attesa ? null : DOPO[m.id] + prima[m.conto] }));
     att.filter((a) => a.data === d).forEach((a) => {
-      if (d > OGGI) { s[a.conto] += a.cent; voci.push({ tipo: "atteso", a, conto: a.conto, cent: a.cent, dopo: s[a.conto] }); }
+      if (d > OGGI) { cum[a.conto] += a.cent; voci.push({ tipo: "atteso", a, conto: a.conto, cent: a.cent, dopo: base[a.conto] + cum[a.conto] }); }
       else voci.push({ tipo: "mancato", a, conto: a.conto, cent: a.cent, dopo: null });
     });
-    const saldo = d <= OGGI ? giorno(d).saldo : { ...s };
+    const saldo = {}; CB.forEach((c) => saldo[c.id] = base[c.id] + cum[c.id]);
     out.push({ d, voci, saldo, tot: CB.reduce((t, c) => t + saldo[c.id], 0) });
   }
   return out;
@@ -1233,7 +1253,7 @@ async function cassettoMov(id) {
     const st = await rpc("storia_di", { mid: m.id });
     if (!S.cassetto || S.cassetto.id !== id) return;
     $("#cassetto-corpo").innerHTML = testa + (st.length ? `<ul class="storia">${st.slice().reverse().map((x) => `<li>${esc(x.testo)}<br><span class="tag">${quando(x.quando)}</span></li>`).join("")}</ul>` : '<span class="tag">Nessuna storia.</span>');
-  } catch (e) { const p = $("#storia-carico"); if (p) p.textContent = "Non riesco a leggere la storia: " + e.message; }
+  } catch (e) { if (e.uscito) return; const p = $("#storia-carico"); if (p) p.textContent = "Non riesco a leggere la storia: " + e.message; }
 }
 function cambiaMov(m, c, ambito) {
   fa(async () => {
@@ -1252,10 +1272,11 @@ function cambiaMov(m, c, ambito) {
 /* ══════════════ EVENTI ══════════════ */
 async function sincronizza() {
   await fa(async () => {
-    let r, j = null;
+    let r, j = null; const g = GEN;
     try { r = await fetch(`${CFG.url}/functions/v1/tesoreria-sync`, { method: "POST", headers: { apikey: CFG.apikey, Authorization: "Bearer " + await gettone(), "Content-Type": "application/json" }, body: "{}" }); }
     catch (e) { throw new Error("Non riesco a raggiungere il caricamento: controlla la connessione."); }
     try { j = await r.json(); } catch (e) { }
+    vivo(g);
     if (!r.ok) throw new Error("Caricamento non riuscito: " + messaggioErrore(j, r.status));
     return { msg: `Caricamento fatto: ${j && j.nuovi != null ? j.nuovi : 0} ${j && j.nuovi === 1 ? "movimento nuovo" : "movimenti nuovi"}${j && j.completo === false ? " · lettura incompleta, guarda Controllo" : ""}` };
   });
