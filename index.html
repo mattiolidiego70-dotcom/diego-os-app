@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="excel.js"></script><!-- lettura e scrittura dell'Excel nel browser: il file di Diego non esce da qui -->
 <style>
 /* Palette, font e aspetto della demo validata da Diego (docs/demo/tesoreria-v01-demo-20261126.html). La grafica si rifà con Diego. */
 :root{
@@ -190,6 +191,12 @@ td .rientro{padding-left:18px;display:inline-block}
 .banner{display:flex;gap:14px;align-items:center;border-radius:12px;padding:12px 16px;margin-bottom:14px;border:1px solid;flex-wrap:wrap}
 .banner.ko{background:var(--rosso-tenue);border-color:#f1c3cc}
 .banner.ambra{background:var(--ambra-tenue);border-color:#f0d6a8}
+.banner.ok{background:var(--verde-tenue);border-color:#cfe3b0}
+.xl-diff{border-top:1px solid var(--bordo);padding:10px 0;display:flex;flex-direction:column;gap:6px}
+.xl-diff textarea{width:100%;border:1px solid var(--bordo);border-radius:8px;padding:6px 9px;background:#fff;resize:vertical;min-height:44px}
+.xl-diff .az{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.xl-blocco{margin:10px 0}.xl-blocco h4{margin:0 0 4px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.banner ul{margin:4px 0 0;padding-left:18px}
 .banner b{display:block}
 .formula{font-size:12.5px;color:var(--testo2)}
 
@@ -382,7 +389,7 @@ function mostraAccesso(errore = "") {
 }
 function esci(motivo = "") {
   GEN++;
-  const s = SESS; SESS = null; D = null; S.occupato = false; S.attesa = null;
+  const s = SESS; SESS = null; D = null; S.occupato = false; S.attesa = null; S.xl = xlVuoto();
   $("#vista").innerHTML = ""; distruggi(); scriviLS(K_SESSIONE, null); CFG.token = null;
   if (s && s.refresh_token) fetch(`${CFG.url}/auth/v1/logout`, { method: "POST", headers: { apikey: CFG.apikey, Authorization: "Bearer " + s.access_token } }).catch(() => { });
   mostraAccesso(motivo);
@@ -563,7 +570,10 @@ const S = { pagina: "home", conto: "tutti", cassetto: null, focus: null, occupat
   vistaInbox: "gruppi", inbAperto: false, sel: {}, spunta: {}, nuovaCat: null, attesa: null,
   m: { vista: "elenco", rapido: "m0", dal: "", al: "", data: "", descr: "", nat: "", cat: "", imp: "", stato: "" },
   t: { vista: "elenco", passo: "mese", rapido: "m0", dal: "", al: "", nat: "", cat: "", q: "", stato: "" },
-  cassaDal: "inizio", vuoti: true, movCambio: null };
+  cassaDal: "inizio", vuoti: true, movCambio: null, xl: null };
+// l'Excel letto resta solo in memoria, in questa pagina: con «Esci» si dimentica
+const xlVuoto = () => ({ file: null, T: null, mappa: {}, dal: "", al: "", testi: {}, nonScadute: {}, avvisi: [], rit: { conto: null, foglio: "", dal: "", al: "" }, ritorno: null });
+S.xl = xlVuoto();
 (() => { const x = leggiLS(K_RIQUADRI); if (x) Object.assign(S, { layout: x.layout || {}, pin: x.pin || {}, range: x.range || {} }); })();
 const salvaLayout = () => scriviLS(K_RIQUADRI, { layout: S.layout, pin: S.pin, range: S.range });
 
@@ -573,7 +583,15 @@ async function ricarica() {
   document.body.dataset.stato = "carico";
   const d = await rpc("dati");
   vivo(g);
-  D = d;
+  // confronto con l'Excel: se sul server non c'è ancora, il resto della pagina funziona lo stesso
+  let x = null;
+  try { x = await rpc("excel_stato"); } catch (e) { if (e.uscito) throw e; }
+  vivo(g);
+  // spesa dell'IA del mese (migrazione 005): se non risponde, la riga in Impostazioni non compare
+  let ia = null;
+  try { ia = await rpc("spesa_ia"); } catch (e) { if (e.uscito) throw e; }
+  vivo(g);
+  D = d; D.excel = x; D.spesa_ia = ia;
   costruisci();
   render();
   document.body.dataset.stato = "pronto";
@@ -1075,14 +1093,16 @@ function vistaMovimenti() {
   if (f.vista === "serie") {
     const g = {};
     el.filter((m) => !giroconto(m) && m.badge !== "doppione").forEach((m) => { (g[m.chiave] = g[m.chiave] || { k: m.chiave, l: [] }).l.push(m); });
-    const gruppi = Object.values(g).sort((a, b) => a.l.reduce((s, m) => s + m.cent, 0) - b.l.reduce((s, m) => s + m.cent, 0));
+    // il totale della serie conta solo i movimenti contabilizzati, come i saldi; quelli ancora in attesa in banca si dicono a parte (audit di Codex)
+    const totSerie = (l) => l.reduce((s, m) => s + (m.in_attesa ? 0 : m.cent), 0), attSerie = (l) => l.reduce((s, m) => s + (m.in_attesa ? m.cent : 0), 0);
+    const gruppi = Object.values(g).sort((a, b) => totSerie(a.l) - totSerie(b.l));
     corpo = gruppi.length ? `<div class="tabella-box excel"><table><thead><tr><th>Beneficiario</th><th class="n">Movimenti</th><th>Natura e categoria di tutta la serie</th><th class="n">Totale</th><th>Ultimo</th><th></th></tr></thead><tbody>
       ${gruppi.map((x) => { const ult = x.l[x.l.length - 1], rif = ultimoLibro(x.k), combo = [...new Set(x.l.map((m) => (m.natura || "") + "|" + (m.categoria || "")))];
-        const nn = rif ? rif.natura : ult.natura, cc = rif ? rif.categoria : ult.categoria, tot = x.l.reduce((s, m) => s + m.cent, 0);
+        const nn = rif ? rif.natura : ult.natura, cc = rif ? rif.categoria : ult.categoria, tot = totSerie(x.l), att = attSerie(x.l), nAtt = x.l.filter((m) => m.in_attesa).length;
         return `<tr data-k="${esc(x.k)}"><td><b style="font-weight:600">${esc(titoloMov(ult))}</b></td><td class="n num">${x.l.length}</td>
         <td>${rif ? `<span class="scelte"><select data-c="ser-nat" data-k="${esc(x.k)}" class="sel-nat n-${nat(nn)[0]}">${NATURE.filter((n) => n !== "Giroconto").map((n) => `<option${n === nn ? " selected" : ""}>${n}</option>`).join("")}</select><select data-c="ser-cat" data-k="${esc(x.k)}">${opts(categorie(), cc)}</select>${nn === "Entrata" ? `<select data-c="ser-tipo" data-k="${esc(x.k)}">${TIPI_ENTRATA.map(([v, t]) => `<option value="${v}"${v === rif.tipo_entrata ? " selected" : ""}>${t}</option>`).join("")}</select>` : ""}${combo.length > 1 ? ` <span class="chip guardare" title="${esc(combo.map((z) => z.replace("|", " · ")).join(", "))}">misto: ${combo.length} classificazioni</span>` : ""}</span>`
           : `${chipNat(ult.natura)} ${esc(ult.categoria || "")} <span class="tag">da confermare in Inbox</span>`}</td>
-        <td class="n num ${tot > 0 ? "pos" : ""}"><b>${fmtE(tot)}</b></td><td class="num">${fmtD(ult.data)}</td>
+        <td class="n num ${tot > 0 ? "pos" : ""}"><b>${fmtE(tot)}</b>${nAtt ? `<br><span class="tag" data-attesa="${att}">${fmtE(att)} in attesa</span>` : ""}</td><td class="num">${fmtD(ult.data)}</td>
         <td><button class="btn piccolo" data-a="ser-vedi" data-v="${esc(titoloMov(ult))}">Vedi i movimenti</button></td></tr>`; }).join("")}
       </tbody></table></div><p class="formula">Qui cambi natura o categoria a <b>tutta la serie</b> di un beneficiario: i movimenti già confermati e quelli che arriveranno. Per cambiarne uno solo, aprilo dall'elenco.</p>` : '<div class="card vuoto">Nessun beneficiario con questi filtri.</div>';
   } else {
@@ -1232,6 +1252,7 @@ function vistaControllo() {
     <div class="griglia g4 mt">
       <div class="card kpi"><div class="etichetta">Lunch Flow · ultimo caricamento</div><div class="valore" style="font-size:18px">${ult ? quando(ult.inizio) : "mai"}</div><div class="nota">${ult ? `esito ${esc(ult.esito)} · ${ult.nuovi} nuovi · ${esc(ult.origine)}` : "nessun caricamento ancora"}</div></div>
       <div class="card kpi"><div class="etichetta">Caricare adesso</div><div style="margin:8px 0 4px"><button class="btn prim" data-a="sincronizza">⟳ Aggiorna ora</button></div><div class="nota">legge da Lunch Flow conti, saldi e movimenti nuovi</div></div></div>
+    ${vistaExcel()}
     <div class="titolo-sezione"><h2>Ultimi caricamenti da Lunch Flow</h2><div class="riga"></div></div>
     ${sy.length ? `<div class="tabella-box"><table><thead><tr><th>Quando</th><th>Origine</th><th>Esito</th><th class="n">Nuovi</th><th class="n">Righe lette</th><th>Note</th></tr></thead><tbody>
       ${sy.map((x) => { const dt = x.dettagli || {}, note = [].concat(dt.note || []).filter(Boolean); if (dt.senza_id) note.push(`${dt.senza_id} senza codice, saltati`); if (dt.giroconti) note.push(`${dt.giroconti} giroconti trovati`); if (dt.aggiornati) note.push(`${dt.aggiornati} non più in attesa`);
@@ -1240,6 +1261,159 @@ function vistaControllo() {
     ${D.operazioni.length ? `<div class="card"><ul class="storia">${D.operazioni.map((o) => `<li><span style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><span style="flex:1;min-width:0">${esc(o.testo)}<br><span class="tag">${quando(o.quando)}${o.annullata ? " · annullata" : ""}</span></span>${o.annullata ? "" : `<button class="btn piccolo" data-a="annulla-op" data-op="${o.id}">↶ Annulla</button>`}</span></li>`).join("")}</ul>
       <p class="formula">Si annulla prima la più recente sugli stessi movimenti o sullo stesso beneficiario: se serve, l'app te lo dice.</p></div>` : '<div class="card vuoto">Ancora nessuna modifica: conferme, cambi e scarti finiscono qui e si annullano.</div>'}`;
   return { html: pagina };
+}
+
+/* ══════════════ EXCEL: confronto e file per tornare all'Excel ══════════════ */
+const XL = () => window.TesoreriaExcel;
+const FOGLI = ["FINECO", "INTESA"];
+const TIPO_XL = { solo_app: ["solo nell'app", "guardare"], solo_excel: ["solo nell'Excel", "guardare"], importo: ["importo diverso", "stima"], data: ["data diversa", "stima"] };
+const contiExcel = () => CB.filter((c) => c.lf_id != null && c.tipo === "conto");
+function indovinaConto(foglio) { const c = contiExcel().find((c) => norm(c.nome + " " + c.banca).includes(foglio.toLowerCase())); return c ? c.id : null; }
+function indovinaFoglio(contoId) {
+  const x = S.xl, m = FOGLI.find((f) => x.mappa[f] === contoId);
+  if (m) return m;
+  const c = CONTO[contoId]; return c ? FOGLI.find((f) => norm(c.nome + " " + c.banca).includes(f.toLowerCase())) || "" : "";
+}
+// i movimenti che contano nel saldo, come li vede il confronto (e come li conta il database)
+const movContano = (contoId) => D.movimenti.filter((m) => m.conto === contoId && m.stato !== "scartato" && !m.in_attesa)
+  .map((m) => ({ id: m.id, data: m.data, cent: m.cent, nome: titoloMov(m), beneficiario: m.beneficiario, descr: m.descr }));
+const spiegazione = (contoId, k) => D.excel && D.excel.spiegazioni.find((s) => s.conto === contoId && s.chiave === k);
+
+function vistaExcel() {
+  const x = S.xl, E = D.excel, lib = XL();
+  if (!x.dal || x.dal < INIZIO) x.dal = INIZIO;
+  if (!x.al || x.al > OGGI) x.al = OGGI;
+  let h = `<div class="titolo-sezione"><h2>Confronto con il tuo Excel</h2><div class="riga"></div></div>`;
+  if (!lib || !E) return h + `<div class="card vuoto">Il confronto con l'Excel non è ancora disponibile${!lib ? ": la pagina non ha caricato il lettore dell'Excel, ricaricala" : " sul server"}.</div>`;
+  const opzConti = (s) => `<option value="">nessuno</option>${contiExcel().map((c) => `<option value="${c.id}"${c.id === s ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}`;
+  h += `<div class="card"><p class="intro">Scegli il file Excel della tesoreria dal tuo computer. Il file resta sul tuo PC: nel database si salvano solo le righe diverse, con voce, data e importo. L'app confronta i movimenti dal ${fmtD(INIZIO, true)} con le righe dei fogli FINECO e INTESA e ti mostra le differenze una per una. Il semaforo diventa verde solo se ogni differenza ha la sua spiegazione, approvata da te.</p>
+    <div class="campo-form"><label>File Excel (.xlsx)<input type="file" accept=".xlsx" data-c="xl-file" id="xl-file"></label></div>
+    ${x.file ? `<p class="formula">Letto in questo browser: <b>${esc(x.file.nome)}</b> alle ${esc(x.file.ora)} · ${Object.values(x.T.fogli).map((f) => `foglio ${f.nome}, ${f.mesi.length} mesi`).join(" · ")}</p>` : ""}
+    ${x.avvisi.length ? `<div class="banner ambra"><span>⚠</span><div class="formula">${x.avvisi.map(esc).join("<br>")}</div></div>` : ""}
+    ${x.T ? `<div class="campo-form">${Object.keys(x.T.fogli).map((f) => `<label>Foglio ${f}: è il conto<select data-c="xl-mappa" data-f="${f}">${opzConti(x.mappa[f])}</select></label>`).join("")}
+      <label>Dal<input type="date" data-c="xl-dal" value="${x.dal}" min="${INIZIO}" max="${OGGI}"></label><label>Al<input type="date" data-c="xl-al" value="${x.al}" min="${INIZIO}" max="${OGGI}"></label>
+      <button class="btn prim" data-a="xl-confronta" style="align-self:flex-end">Confronta</button></div>` : ""}</div>`;
+  const conf = E.confronti.filter((y) => S.conto === "tutti" || y.conto === S.conto);
+  for (const y of conf) {
+    const sp = y.differenze.filter((d) => spiegazione(y.conto, d.chiave)).length, n = y.differenze.length, ns = x.nonScadute[y.conto] || [];
+    h += `<div class="card mt" data-xl-conto="${y.conto}"><h3>${chipConto(y.conto)} foglio ${esc(y.foglio)} · confronto ${y.oggi ? "di oggi" : "del " + fmtD(dataRoma(y.fatto_il))} alle ${oraRoma(y.fatto_il)}
+      ${n === 0 ? '<span class="chip sicura">nessuna differenza</span>' : sp === n ? '<span class="chip sicura">tutte spiegate</span>' : `<span class="chip guardare">${n - sp} da spiegare</span>`}</h3>
+      <div class="sotto">Dal ${fmtD(y.dal)} al ${fmtD(y.al)}${y.file_nome ? " · " + esc(y.file_nome) : ""} · righe dell'Excel ${y.righe_excel} · movimenti nell'app ${y.movimenti_app} · uguali ${y.abbinati} · differenze ${n}, spiegate ${sp}</div>
+      ${y.oggi ? "" : `<div class="banner ambra"><span>⚠</span><div class="formula">Questo confronto non è di oggi: per il semaforo di oggi rifallo con l'Excel aggiornato.</div></div>`}
+      ${y.copre ? "" : `<div class="banner ambra" data-non-copre><span>⚠</span><div class="formula">Questo confronto non copre tutti i giorni dal ${fmtD(INIZIO)} al ${fmtD(y.serve_al)}: per il semaforo rifallo su tutto il periodo.</div></div>`}
+      ${y.differenze.map((d) => { const s = spiegazione(y.conto, d.chiave), t = TIPO_XL[d.tipo] || [d.tipo, "doppione"];
+        return `<div class="xl-diff" data-k="${esc(d.chiave)}"><div><span class="chip ${t[1]}">${t[0]}</span> ${esc(d.testo)}</div>
+        ${s ? `<div class="az"><span class="formula">✓ Spiegata il ${quando(s.approvata_il)}: «${esc(s.testo)}»</span><button class="btn piccolo" data-a="xl-ritira" data-id="${s.id}">Ritira</button></div>`
+          : `<textarea data-c="xl-testo" data-k="${esc(d.chiave)}" rows="2" maxlength="600" placeholder="Che cosa è successo? Per esempio: in Excel ho scritto la spesa di tutto il mese in una riga sola.">${esc(x.testi[d.chiave] || "")}</textarea>
+          <div class="az"><button class="btn prim piccolo" data-a="xl-spiega" data-conf="${y.id}" data-k="${esc(d.chiave)}">Approva la spiegazione</button><span class="tag">una spiegazione per ogni differenza, con le tue parole</span></div>`}</div>`; }).join("")}
+      ${ns.length ? `<details class="mt"><summary class="tag">Righe dell'Excel non ancora scadute nel periodo: ${ns.length} (non contano come differenze)</summary><ul class="formula">${ns.map((r) => `<li>${esc(r.voce)} ${fmtE(r.cent)} · cella ${esc(r.cella)}</li>`).join("")}</ul></details>` : ""}
+    </div>`;
+  }
+  if (!conf.length) h += `<p class="formula">Nessun confronto ancora${S.conto === "tutti" ? "" : " per questo conto"}.</p>`;
+  return h + vistaRitorno();
+}
+
+async function leggiFileExcel(file) {
+  if (!file) return;
+  const lib = XL();
+  try {
+    const buf = await file.arrayBuffer();
+    const T = lib.leggiTesoreria(await lib.leggiXlsx(buf));
+    let impronta = "";
+    try { impronta = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((b) => b.toString(16).padStart(2, "0")).join(""); } catch (e) { }
+    const x = S.xl;
+    x.file = { nome: file.name, impronta, ora: new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) };
+    x.T = T; x.avvisi = T.avvisi.slice(); x.nonScadute = {};
+    x.mappa = {}; Object.keys(T.fogli).forEach((f) => x.mappa[f] = indovinaConto(f));
+    render();
+    avviso(`Excel letto: ${Object.values(T.fogli).map((f) => f.nome).join(" e ")}. Ora tocca Confronta.`);
+  } catch (e) { S.xl.T = null; S.xl.file = null; render(); avviso(esc(e.message || "Non riesco a leggere il file."), null, true); }
+}
+
+function confrontaExcel() {
+  const x = S.xl, lib = XL();
+  if (!x.T) return avviso("Prima scegli il file Excel.", null, true);
+  const fogli = Object.keys(x.T.fogli).filter((f) => x.mappa[f]);
+  if (!fogli.length) return avviso("Scegli a quale conto corrisponde ogni foglio.", null, true);
+  if (new Set(fogli.map((f) => x.mappa[f])).size !== fogli.length) return avviso("Due fogli sono collegati allo stesso conto: scegline uno per conto.", null, true);
+  if (x.al < x.dal) return avviso("Il periodo non va: la data «al» è prima di «dal».", null, true);
+  // una cella che non si può leggere nel periodo (formula senza risultato o con un errore): il confronto non si salva (review di Codex g1)
+  const rotte = lib.daSistemare(x.T, fogli, x.dal, x.al);
+  if (rotte.length) {
+    x.avvisi = [...x.T.avvisi, `Il confronto non si salva: ${rotte.length === 1 ? "una cella ha" : rotte.length + " celle hanno"} una formula senza risultato o con un errore (${rotte.slice(0, 6).join(", ")}${rotte.length > 6 ? "…" : ""}). Apri il file in Excel, salvalo e riprova.`];
+    render();
+    return avviso("Il confronto non si salva: apri il file in Excel, salvalo e riprova.", null, true);
+  }
+  return fa(async () => {
+    const esiti = [], avvisi = x.T.avvisi.slice();
+    for (const f of fogli) {
+      const conto = x.mappa[f], F = x.T.fogli[f];
+      const r = lib.confronta({ righe: F.mesi.flatMap((m) => m.righe), movimenti: movContano(conto), dal: x.dal, al: x.al, foglio: f });
+      await rpc("excel_confronto", { dati: { conto_id: conto, foglio: f, dal: x.dal, al: x.al, file_nome: x.file.nome, file_impronta: x.file.impronta,
+        righe_excel: r.righeExcel, abbinati: r.abbinati, differenze: r.differenze } });
+      x.nonScadute[conto] = r.nonScadute;
+      esiti.push(`${esc(nomeConto(conto))}: ${r.uguali} uguali, ${r.differenze.length} ${r.differenze.length === 1 ? "differenza" : "differenze"}`);
+    }
+    x.avvisi = avvisi;
+    return { msg: "Confronto fatto · " + esiti.join(" · ") };
+  });
+}
+
+/* file per tornare all'Excel */
+function vistaRitorno() {
+  const r = S.xl.rit, E = S.xl.ritorno, cs = contiExcel();
+  if (!r.conto || !cs.some((c) => c.id === r.conto)) r.conto = cs.length ? (S.conto !== "tutti" && cs.some((c) => c.id === S.conto) ? S.conto : cs[0].id) : null;
+  if (!r.foglio) r.foglio = indovinaFoglio(r.conto) || "FINECO";
+  if (!r.dal || r.dal < INIZIO) r.dal = INIZIO;
+  if (!r.al || r.al > OGGI) r.al = OGGI;
+  let h = `<div class="titolo-sezione"><h2>File per tornare all'Excel</h2><div class="riga"></div></div>
+    <div class="card"><p class="intro">Per un conto e un periodo l'app prepara i movimenti nello stesso formato dei fogli FINECO e INTESA: per mese, per sezione e decade, con voce, data, importo e note, da incollare blocco per blocco. Prima di darlo controlla che sia completo: stesse righe del libro, somma e saldo finale uguali al saldo della banca. Se non torna, il file non esce e qui leggi cosa manca.</p>
+    <div class="campo-form"><label>Conto<select data-c="rit-conto">${cs.map((c) => `<option value="${c.id}"${c.id === r.conto ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+      <label>Nel formato del foglio<select data-c="rit-foglio">${FOGLI.map((f) => `<option${f === r.foglio ? " selected" : ""}>${f}</option>`).join("")}</select></label>
+      <label>Dal<input type="date" data-c="rit-dal" value="${r.dal}" min="${INIZIO}" max="${OGGI}"></label><label>Al<input type="date" data-c="rit-al" value="${r.al}" min="${INIZIO}" max="${OGGI}"></label>
+      <button class="btn prim" data-a="rit-prepara" style="align-self:flex-end"${r.conto ? "" : " disabled"}>Prepara il file</button></div>`;
+  if (E) {
+    const note = (E.note || []).length ? `<p class="formula">${E.note.map(esc).join("<br>")}</p>` : "";
+    if (!E.ok) h += `<div class="banner ko" id="rit-esito"><span>✕</span><div><b>Il file non esce: il controllo non torna.</b><ul class="formula">${E.mancano.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div></div>${note}`;
+    else {
+      const c = E.srv;
+      h += `<div class="banner ok" id="rit-esito"><span>✓</span><div><b>Il controllo torna.</b><span class="formula">${c.verifica ? esc(c.verifica) + "<br>" : ""}${c.n_righe} righe, le stesse del libro · saldo iniziale ${fmtE(c.saldo_iniziale, false)} · somma ${fmtE(c.somma)} · saldo finale ${fmtE(c.saldo_finale, false)} = saldo della banca ${fmtE(c.saldo_banca, false)}</span></div>
+        <button class="btn prim" data-a="rit-scarica">Scarica il file Excel</button></div>${note}
+        ${E.mesi.map((m, mi) => `<h3 class="mt">${esc(m.titolo)}</h3>${m.blocchi.map((b, bi) => `<div class="xl-blocco"><h4>${esc(b.titolo)} <span class="tag">${b.righe.length} ${b.righe.length === 1 ? "riga" : "righe"} · totale ${fmtE(b.totale, false)}</span><button class="btn piccolo" data-a="rit-copia" data-m="${mi}" data-b="${bi}">Copia il blocco</button></h4>
+          <div class="tabella-box"><table><thead><tr><th>Voce</th><th class="n">Data</th><th class="n">Importo</th><th>Note</th></tr></thead><tbody>${b.righe.map((x) => `<tr><td>${esc(x.voce)}</td><td class="n num">${x.giorno}</td><td class="n num">${euroCampo(x.importo)}</td><td class="tag">${esc(x.nota)}</td></tr>`).join("")}</tbody></table></div></div>`).join("")}`).join("")}
+        <p class="formula">Gli importi hanno il segno del tuo Excel: le spese sono positive nelle loro sezioni, un rimborso fra le spese è negativo. «Copia il blocco» copia voce, data, importo e note: incollali nella prima riga libera del blocco giusto.</p>`;
+    }
+  }
+  return h + "</div>";
+}
+function preparaRitorno() {
+  const r = S.xl.rit, lib = XL();
+  if (!r.conto) return;
+  if (r.al < r.dal) return avviso("Il periodo non va: la data «al» è prima di «dal».", null, true);
+  return fa(async () => {
+    const srv = await rpc("ritorno_excel", { p_conto: r.conto, p_dal: r.dal, p_al: r.al });
+    if (!srv.ok) { S.xl.ritorno = { ok: false, mancano: srv.mancano, note: srv.note }; return { msg: "Il file non esce: guarda cosa manca" }; }
+    const F = S.xl.T && S.xl.T.fogli[r.foglio], mesi = lib.blocchiRitorno({ righe: srv.righe, foglio: r.foglio, decadi: F ? F.decadi : null });
+    const bytes = lib.fileRitorno({ mesi, foglio: r.foglio, conto: nomeConto(r.conto), dal: r.dal, al: r.al, controllo: srv });
+    // il file si rilegge e si confronta con il libro prima di darlo
+    const k = await lib.controllaRitorno(bytes, r.foglio, srv, F ? F.decadi : null);
+    if (!k.ok) { S.xl.ritorno = { ok: false, mancano: k.mancano, note: srv.note }; return { msg: "Il file non esce: guarda cosa manca" }; }
+    S.xl.ritorno = { ok: true, srv, mesi, bytes, nome: `ritorno-${r.foglio}-${r.dal}-${r.al}.xlsx`, note: srv.note };
+    return { msg: `File pronto: ${srv.n_righe} righe, il controllo torna` };
+  });
+}
+function scaricaRitorno() {
+  const E = S.xl.ritorno; if (!E || !E.ok) return;
+  const u = URL.createObjectURL(new Blob([E.bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const a = document.createElement("a"); a.href = u; a.download = E.nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+async function copiaBlocco(mi, bi) {
+  const E = S.xl.ritorno, b = E && E.ok && E.mesi[mi] && E.mesi[mi].blocchi[bi]; if (!b) return;
+  const t = XL().tsvBlocco(b);
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (x) { } ta.remove(); }
+  avviso(`Copiato «${esc(b.titolo)}»: ${b.righe.length} ${b.righe.length === 1 ? "riga" : "righe"} da incollare in Excel`);
 }
 
 /* ══════════════ IMPOSTAZIONI ══════════════ */
@@ -1274,12 +1448,22 @@ function vistaImpostazioni() {
         <div class="campo-form"><input id="cat-nuova" placeholder="Nuova categoria" maxlength="60"><button class="btn" data-a="cat-nuova">＋ Aggiungi</button></div></div>
       <div class="card"><h3>IA delle proposte</h3><div class="sotto">Chi propone natura e categoria per i beneficiari mai visti. In Inbox resta l'etichetta «proposta di …».</div>
         <div class="segmenti">${["Claude", "GPT", "Nessuna"].map((x) => `<button class="${D.config.ia === x ? "attivo" : ""}" data-a="ia" data-v="${x}">${x}</button>`).join("")}</div>
-        <p class="formula">«Nessuna»: le proposte vengono solo dalle tue conferme e dalle regole.</p></div>
+        <p class="formula">«Nessuna»: le proposte vengono solo dalle tue conferme e dalle regole.</p>${rigaSpesaIa()}</div>
       <div class="card"><h3>Data di inizio</h3><div class="sotto">Da qui i movimenti entrano nell'app</div><div class="campo"><span>Inizio</span><span><b>${fmtD(INIZIO, true)}</b> <span class="tag">non si cambia da qui</span></span></div></div>
       <div class="card"><h3>Riquadri e accesso</h3><div class="sotto">La disposizione dei riquadri resta su questo browser</div>
         <div class="campo"><span>Home e Cassa</span><button class="btn piccolo" data-a="riquadri-ripristina">Rimetti i riquadri come all'inizio</button></div>
         <div class="campo"><span>Accesso${D.config.email ? ` · ${esc(D.config.email)}` : ""}</span><button class="btn piccolo" data-a="esci">Esci</button></div></div>
     </div>` };
+}
+// quanto è costata l'IA questo mese (tesoreria.spesa_ia, migrazione 005)
+const ESITO_IA = { ok: "riuscita", errore: "non riuscita", rifiuto: "rifiutata", non_partita: "non partita", in_corso: "in corso" };
+function rigaSpesaIa() {
+  const x = D.spesa_ia; if (!x || !x.mese) return "";
+  const n = +x.mese.chiamate || 0, mv = +x.mese.movimenti || 0, usd = +x.mese.costo_usd || 0;
+  const costo = usd > 0 && usd < 0.01 ? "meno di 0,01 $" : "circa " + usd.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
+  const u = x.ultima;
+  return `<div class="campo" id="spesa-ia"><span>Questo mese: ${n} ${n === 1 ? "chiamata" : "chiamate"}, ${mv} ${mv === 1 ? "movimento" : "movimenti"}, ${costo} (stima prudente)</span></div>
+    ${u ? `<p class="formula" id="spesa-ia-ultima">Ultima chiamata: ${quando(u.quando)}, ${esc(u.fornitore)}, ${esc(ESITO_IA[u.esito] || u.esito)}${u.movimenti ? `, ${u.movimenti} ${u.movimenti === 1 ? "movimento" : "movimenti"}` : ""}</p>` : '<p class="formula" id="spesa-ia-ultima">Nessuna chiamata ancora.</p>'}`;
 }
 // un cambio di impostazione si annulla rimettendo il valore di prima
 function imposta(id, campo, nuovo, vecchio, msg) {
@@ -1408,6 +1592,17 @@ document.addEventListener("click", (e) => {
       return fa(async () => { await rpcImposta({ carta: { nome, banca: banca || nomeConto(conto), conto_addebito: conto, giorno_addebito: g } }); return { msg: `Carta «${esc(nome)}» aggiunta: scrivi il saldo in Carte` }; });
     }
     case "riquadri-ripristina": S.layout = {}; S.pin = {}; S.range = {}; salvaLayout(); return avviso("Riquadri come all'inizio");
+    case "xl-confronta": return confrontaExcel();
+    case "xl-spiega": {
+      const k = d.k, t = (S.xl.testi[k] || "").trim();
+      if (!t) return avviso("Scrivi prima la spiegazione di questa differenza.", null, true);
+      return fa(async () => { const r = await rpc("excel_spiega", { p_confronto: +d.conf, p_chiave: k, p_testo: t }); delete S.xl.testi[k];
+        return { msg: "Spiegazione approvata" + (r.da_spiegare ? ` · ne mancano ${r.da_spiegare}` : " · tutte le differenze sono spiegate"), annulla: async () => { await rpc("excel_ritira", { p_id: r.spiegazione }); return { msg: "Spiegazione ritirata" }; } }; });
+    }
+    case "xl-ritira": return fa(async () => { await rpc("excel_ritira", { p_id: +d.id }); return { msg: "Spiegazione ritirata: la differenza è di nuovo da spiegare" }; });
+    case "rit-prepara": return preparaRitorno();
+    case "rit-scarica": return scaricaRitorno();
+    case "rit-copia": return copiaBlocco(+d.m, +d.b);
     case "mov-ambito": {
       if (!m) return;
       const c = S.movCambio; if (d.v === "lascia" || !c) { S.movCambio = null; return cassettoMov(m.id); }
@@ -1421,6 +1616,12 @@ document.addEventListener("change", (e) => {
   const toglieAttesa = (id) => { if (S.attesa && S.attesa.ids.includes(id)) S.attesa = null; };
   switch (d.c) {
     case "vuoti": S.vuoti = el.checked; return render();
+    case "xl-file": return leggiFileExcel(el.files && el.files[0]);
+    case "xl-mappa": S.xl.mappa[d.f] = el.value ? +el.value : null; return render();
+    case "xl-dal": case "xl-al": if (!el.value) return render(); S.xl[d.c.slice(3)] = el.value; return render();
+    case "rit-conto": S.xl.rit.conto = +el.value; S.xl.rit.foglio = indovinaFoglio(+el.value) || S.xl.rit.foglio; S.xl.ritorno = null; return render();
+    case "rit-foglio": S.xl.rit.foglio = el.value; S.xl.ritorno = null; return render();
+    case "rit-dal": case "rit-al": if (!el.value) return render(); S.xl.rit[d.c.slice(4)] = el.value; S.xl.ritorno = null; return render();
     case "inb-nat": { const s = S.sel[m.id] = S.sel[m.id] || {}; s.nat = el.value; delete s.ambito; toglieAttesa(m.id);
       if (el.value === "Giroconto") s.cat = "Giroconto"; else if (catInb(m) === "Giroconto") s.cat = null;
       if (el.value === "Carta" && !catInb(m)) s.cat = "Carta di credito";
@@ -1477,6 +1678,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("input", (e) => {
   const el = e.target, c = el.dataset.c;
+  if (c === "xl-testo") { S.xl.testi[el.dataset.k] = el.value; return; }
   if (c !== "t-q" && c !== "m-descr" && c !== "m-imp") return;
   if (c === "t-q") S.t.q = el.value; else if (c === "m-descr") S.m.descr = el.value; else S.m.imp = el.value;
   const pos = el.selectionStart; render();
