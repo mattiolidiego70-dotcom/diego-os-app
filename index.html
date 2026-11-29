@@ -277,7 +277,15 @@ tr.spento td{opacity:.6}
     <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
     <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
     <button id="login-entra" class="btn prim" type="submit">Entra</button>
+    <button id="login-dimenticata" class="btn piccolo" type="button">Password dimenticata?</button>
     <p id="login-errore" class="errore" role="alert"></p>
+  </form>
+  <form id="form-nuova" class="card" autocomplete="off" hidden>
+    <div class="marchio"><div class="logo"></div><div><b>Tesoreria</b><small>Scegli la password nuova</small></div></div>
+    <label>Password nuova<input id="nuova-1" type="password" autocomplete="new-password" required></label>
+    <label>Ripetila<input id="nuova-2" type="password" autocomplete="new-password" required></label>
+    <button id="nuova-salva" class="btn prim" type="submit">Salva ed entra</button>
+    <p id="nuova-errore" class="errore" role="alert"></p>
   </form>
 </div>
 <div id="app" hidden>
@@ -368,6 +376,7 @@ const rpcImposta = (dati) => rpc("imposta", { dati });
 
 function mostraAccesso(errore = "") {
   $("#app").hidden = true; $("#accesso").hidden = false; chiudiCassetto();
+  $("#form-accesso").hidden = false; $("#form-nuova").hidden = true;
   $("#login-errore").textContent = errore;
   document.body.dataset.stato = "accesso";
 }
@@ -378,6 +387,58 @@ function esci(motivo = "") {
   if (s && s.refresh_token) fetch(`${CFG.url}/auth/v1/logout`, { method: "POST", headers: { apikey: CFG.apikey, Authorization: "Bearer " + s.access_token } }).catch(() => { });
   mostraAccesso(motivo);
 }
+function mostraNuovaPassword(errore = "") {
+  $("#app").hidden = true; $("#accesso").hidden = false; chiudiCassetto();
+  $("#form-accesso").hidden = true; $("#form-nuova").hidden = false;
+  $("#nuova-errore").textContent = errore;
+  document.body.dataset.stato = "accesso";
+}
+// il link dell'email porta i dati della sessione dopo il # (recupero della password o accesso con il link)
+function daLinkEmail() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get("access_token") && !h.get("error") && !h.get("error_code")) return false;
+  history.replaceState(null, "", location.pathname + location.search);   // i dati del link non restano nell'indirizzo
+  if (!h.get("access_token")) {
+    mostraAccesso(h.get("error_code") === "otp_expired" ? "Il link è scaduto o è già stato usato: chiedine uno nuovo con «Password dimenticata?»." : "Il link non è valido: chiedine uno nuovo con «Password dimenticata?».");
+    return true;
+  }
+  SESS = { access_token: h.get("access_token"), refresh_token: h.get("refresh_token"),
+           expires_at: Number(h.get("expires_at")) || Math.floor(Date.now() / 1000) + (Number(h.get("expires_in")) || 3600) };
+  scriviLS(K_SESSIONE, SESS);
+  if (h.get("type") === "recovery") { mostraNuovaPassword(); return true; }
+  rpc("rivendica").then(entra, (x) => { const m = x.message; esci(); mostraAccesso(/non può usare/.test(m) ? "Questo accesso non è autorizzato per la Tesoreria." : m); });
+  return true;
+}
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest || !e.target.closest("#login-dimenticata")) return;
+  const email = $("#login-email").value.trim();
+  if (!email) return mostraAccesso("Scrivi prima la tua email, poi tocca «Password dimenticata?».");
+  const b = $("#login-dimenticata"); b.disabled = true;
+  try {
+    const dove = encodeURIComponent(location.origin + location.pathname);
+    const r = await fetch(`${CFG.url}/auth/v1/recover?redirect_to=${dove}`, { method: "POST", headers: { apikey: CFG.apikey, "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+    if (r.status === 429) return mostraAccesso("Hai già chiesto un link da poco: aspetta qualche minuto e riprova.");
+    mostraAccesso(r.ok ? "Ti ho mandato un'email con il link: aprila e tocca il link una volta sola." : "Non riesco a mandare l'email ora: riprova tra poco.");
+  } catch (x) { mostraAccesso("Non riesco a raggiungere il server: controlla la connessione."); }
+  finally { b.disabled = false; }
+});
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "form-nuova") return;
+  e.preventDefault();
+  const a = $("#nuova-1").value, b2 = $("#nuova-2").value;
+  if (a.length < 8) return mostraNuovaPassword("Almeno 8 caratteri.");
+  if (a !== b2) return mostraNuovaPassword("Le due password non sono uguali.");
+  const bt = $("#nuova-salva"); bt.disabled = true;
+  try {
+    const r = await fetch(`${CFG.url}/auth/v1/user`, { method: "PUT", headers: { apikey: CFG.apikey, Authorization: "Bearer " + SESS.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ password: a }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return mostraNuovaPassword(/same/i.test(String(j.msg || j.error_description || j.message || "")) ? "È uguale alla password di prima: scegline una diversa." : "Non sono riuscito a salvarla: chiedi un link nuovo e riprova.");
+    $("#nuova-1").value = ""; $("#nuova-2").value = "";
+    try { await rpc("rivendica"); } catch (x) { const m = x.message; esci(); return mostraAccesso(/non può usare/.test(m) ? "Questo accesso non è autorizzato per la Tesoreria." : m); }
+    await entra();
+  } catch (x) { mostraNuovaPassword("Non riesco a raggiungere il server: controlla la connessione."); }
+  finally { bt.disabled = false; }
+});
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "form-accesso") return;
   e.preventDefault();
@@ -1453,6 +1514,7 @@ window.addEventListener("hashchange", daHash);
 
 /* ══════════════ AVVIO ══════════════ */
 (function avvio() {
+  if (daLinkEmail()) { S.pagina = "home"; return; }
   const p = location.hash.slice(1); S.pagina = PAGINE[p] ? p : "home";
   SESS = CFG.token ? { access_token: CFG.token, fissa: true } : leggiLS(K_SESSIONE);
   if (!SESS || !SESS.access_token) return mostraAccesso();
