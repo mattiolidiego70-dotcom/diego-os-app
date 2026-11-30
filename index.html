@@ -542,6 +542,12 @@ const lato = (m) => m.coppia ? D.movimenti.find((x) => x.coppia === m.coppia && 
 const nomeConto = (id) => CONTO[id] ? CONTO[id].nome : "?";
 const chipConto = (id) => { const c = CONTO[id] || { nome: "?", colore: "#8a8d93" }; return `<span class="chip cnt"><i class="pallino" style="background:${esc(c.colore)}"></i>${esc(c.nome)}</span>`; };
 const giroconto = (m) => m.natura === "Giroconto" || !!m.coppia;
+// Rimborsi e storni: la regola dell'Excel di Diego, dove i rimborsi stanno con il segno meno fra le spese.
+// Un movimento va fra le entrate o fra le spese per la sua natura, non per il segno: natura Entrata → entrate (con il suo segno);
+// ogni altra natura (giroconti a parte) → spese, con il suo segno, quindi un rimborso fra le spese le riduce.
+// Senza natura (ancora da classificare) decide il segno. La stessa regola vale per numeri chiave, «Dove vanno i soldi», tabella «Tutto»,
+// totali degli elenchi, grafico mese per mese e totali per natura (che sommano per natura), e per il file per l'Excel (excel.js).
+const fraEntrate = (m) => m.natura ? m.natura === "Entrata" : m.cent > 0;
 const titoloMov = (m) => m.nome || m.beneficiario || m.descr || "Movimento";
 const dettaglioMov = (m) => m.descr && norm(m.descr) !== norm(titoloMov(m)) ? m.descr : "";
 const categorie = () => D.categorie.filter((c) => c !== "Giroconto");
@@ -753,6 +759,13 @@ function avvisi() {
     if (c.lf_id != null && c.apertura_cent != null && !c.apertura_verificata) L.push({ ord: 5, liv: "ambra", ico: "◌", conta: true, testo: `${esc(c.nome)}: saldo di partenza da verificare`,
       sotto: `${fmtE(c.apertura_cent, false)} al ${fmtD(giornoPrima(), true)}: confrontalo con l'estratto conto. Finché non lo verifichi, il semaforo del conto resta grigio.`, az: `<button class="btn piccolo" data-a="vai" data-v="impostazioni">Verifica in Impostazioni</button>` });
   }
+  // possibile addebito della carta in Inbox: non chiude il mese finché Diego non lo conferma (011, review g2)
+  for (const a of attesiCarte().filter((a) => a.proposta && (S.conto === "tutti" || a.conto === S.conto))) {
+    const mv = MID[a.proposta], k = CONTO[a.carta], nel = mv && mv.stato === "libro";   // nel libro: confermato come Carta ma senza mese
+    L.push({ ord: 3, liv: "ambra", ico: "▭", conta: true, testo: nel ? `Addebito della carta ${esc(k ? k.nome : "")} confermato ma non collegato al mese: collegalo` : `Possibile addebito della carta ${esc(k ? k.nome : "")} in Inbox: confermalo`,
+      sotto: `${mv ? `${esc(titoloMov(mv))} del ${fmtD(mv.data)}, <b class="num">${fmtE(mv.cent)}</b>. ` : ""}Finché non ${nel ? "lo colleghi" : "lo confermi"}, la cassa conta sia l'attesa di ${fmtE(-a.cent, false)} sia il movimento: è la cifra più bassa.`,
+      az: nel ? `<button class="btn piccolo prim" data-a="carta-collega" data-k="${a.carta}" data-m="${a.mese}-01" data-mid="${a.proposta}">Collega al mese</button>` : `<button class="btn piccolo prim" data-a="vai" data-v="inbox">Apri Inbox</button>` });
+  }
   const inb = MOV.filter((m) => m.stato === "inbox" && nelConto(m));
   if (inb.length) {
     const sic = inb.filter((m) => ["sicura", "abbinata", "giroconto"].includes(m.badge)).length, dop = inb.filter((m) => m.badge === "doppione").length;
@@ -781,14 +794,14 @@ function cassettoAvvisi() {
 /* ══════════════ HOME ══════════════ */
 function speseTra(dal, al, chiave) {
   const per = {};
-  for (const m of CONTA) if (m.data >= dal && m.data <= al && m.cent < 0 && !giroconto(m) && (S.conto === "tutti" || m.conto === S.conto)) {
+  for (const m of CONTA) if (m.data >= dal && m.data <= al && !fraEntrate(m) && !giroconto(m) && (S.conto === "tutti" || m.conto === S.conto)) {
     const k = chiave === "nat" ? nat(m.natura)[2] : (m.categoria || "Da classificare"); per[k] = (per[k] || 0) - m.cent;
   }
   return per;
 }
 function flussi(dal, al) {
   let ent = 0, usc = 0;
-  for (const m of CONTA) if (m.data >= dal && m.data <= al && !giroconto(m) && (S.conto === "tutti" || m.conto === S.conto)) { if (m.cent > 0) ent += m.cent; else usc += m.cent; }
+  for (const m of CONTA) if (m.data >= dal && m.data <= al && !giroconto(m) && (S.conto === "tutti" || m.conto === S.conto)) { if (fraEntrate(m)) ent += m.cent; else usc += m.cent; }
   return { ent, usc };
 }
 const coloreTorta = (nome, i) => S.torta === "nat" ? (Object.values(NAT).find((x) => x[2] === nome) || [0, "#8a8d93"])[1] : PALETTE[i % PALETTE.length];
@@ -800,11 +813,15 @@ function vistaHome() {
   const inb = MOV.filter((m) => m.stato === "inbox" && !m.in_attesa && nelConto(m) && m.stato !== "scartato");
   const rS = rng(P, "saldo"), dalS = rS === "tutto" ? G[0].d : piu(OGGI, -(+rS)), gS = G.filter((x) => x.d >= dalS && x.d <= OGGI);
   const mesi = mesiFino(+rng(P, "mesi"));
-  const pT = periodoRapido(rng(P, "torta")), torta = Object.entries(speseTra(pT.dal, pT.al, S.torta)).sort((a, b) => b[1] - a[1]);
-  const prossimi = attesiCarte().filter((a) => a.data > OGGI && a.data <= piu(OGGI, 45));
+  // la torta mostra solo le voci con una spesa netta (una categoria con più rimborsi che spese non ha una fetta)
+  const pT = periodoRapido(rng(P, "torta")), torta = Object.entries(speseTra(pT.dal, pT.al, S.torta)).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const prossimi = attesiCarte().filter((a) => a.conta > OGGI && a.conta <= piu(OGGI, 45));
+  // «Liquidità oggi» = saldo dell'app (come la banca, che conta già anche i movimenti con data dopo oggi); quelli si dicono a parte
+  const liq = cs.reduce((t, c) => t + c.saldo_app, 0);
+  const futuri = CONTA.filter((m) => m.data > OGGI && cs.some((c) => c.id === m.conto)), nFut = futuri.reduce((t, m) => t + m.cent, 0);
   const W = {
     kpi: { span: 3, piatto: true, titolo: "Numeri chiave", range: true, corpo: `<div class="griglia g4">
-      <div class="card kpi"><div class="etichetta">Liquidità oggi · ${S.conto === "tutti" ? "tutti i conti" : esc(CONTO[S.conto].nome)}</div><div class="valore num">${fmt0(val(go))}</div><div class="nota">${cs.map((c) => `${esc(c.nome)} ${fmtE(go.saldo[c.id], false)}`).join(" · ")}</div></div>
+      <div class="card kpi"><div class="etichetta">Liquidità oggi · ${S.conto === "tutti" ? "tutti i conti" : esc(CONTO[S.conto].nome)}</div><div class="valore num" data-kpi="liquidita">${fmt0(liq)}</div><div class="nota">${cs.map((c) => `${esc(c.nome)} ${fmtE(c.saldo_app, false)}`).join(" · ")}${futuri.length ? `<br><span data-kpi="futuri">di cui con data dopo oggi: ${fmtE(nFut)} (${futuri.length} ${futuri.length === 1 ? "movimento" : "movimenti"})</span>` : ""}</div></div>
       <div class="card kpi"><div class="etichetta">Entrate · ${esc(pK.nome)}</div><div class="valore num pos">${fmt0(fK.ent)}</div><div class="nota">giroconti esclusi · da confermare compresi</div></div>
       <div class="card kpi"><div class="etichetta">Uscite · ${esc(pK.nome)}</div><div class="valore num">${fmt0(-fK.usc)}</div><div class="nota">netto ${fmtE(fK.ent + fK.usc)} · giroconti esclusi</div></div>
       <div class="card kpi ${mn && cs.some((c) => c.soglia_cent > 0 && mn.saldo[c.id] < c.soglia_cent) ? "allarme" : ""}"><div class="etichetta">Punto più basso · ${esc(pK.nome)}</div><div class="valore num">${mn ? fmt0(val(mn)) : "–"}</div><div class="nota">${mn ? giornoLungo(mn.d) : ""}</div></div>
@@ -822,7 +839,7 @@ function vistaHome() {
       ${cs.map((c) => `<tr class="clic" data-a="conto" data-v="${c.id}"><td>${chipConto(c.id)}${c.soglia_cent > 0 ? `<br><span class="tag">soglia ${fmtE(c.soglia_cent, false)}</span>` : ""}</td><td class="n num ${c.soglia_cent > 0 && c.saldo_app < c.soglia_cent ? "neg" : ""}">${fmtE(c.saldo_app, false)}</td>
         <td class="n num">${c.saldo_banca == null ? '<span class="tag">non letto</span>' : fmtE(c.saldo_banca, false)}${c.saldo_banca_data && c.saldo_banca_data !== OGGI ? `<br><span class="tag">al ${fmtD(c.saldo_banca_data)}</span>` : ""}</td>
         <td>${c.lf_id == null ? '<span class="tag">a mano</span>' : c.quadra ? '<span class="chip sicura" title="I numeri tornano con la banca">✓ sì</span>' : '<span class="chip guardare" title="I numeri non tornano con la banca">✕ no</span>'}</td></tr>`).join("")}
-      ${cs.length > 1 ? `<tr class="tot"><td>Totale</td><td class="n num">${fmtE(go.tot, false)}</td><td></td><td></td></tr>` : ""}</tbody></table></div>
+      ${cs.length > 1 ? `<tr class="tot"><td>Totale</td><td class="n num">${fmtE(liq, false)}</td><td></td><td></td></tr>` : ""}</tbody></table></div>
       ${CARTE.length ? `<div class="sotto" style="margin:12px 0 6px">Carte di credito · prossimo addebito scritto da te</div>${prossimi.length ? prossimi.map((a) => `<div class="campo"><span>${esc(a.nome)} · ${fmtD(a.data)}</span><span class="num">${fmtE(a.cent)}</span></div>`).join("") : '<span class="tag">Nessun addebito scritto per i prossimi 45 giorni · <a href="#carte">Carte</a></span>'}` : ""}` },
     torta: { span: 1, titolo: "Dove vanno i soldi", range: true, sotto: `${maiusc(pT.nome)} · uscite, giroconti esclusi`, corpo: torta.length ? `
       <div class="segmenti mini" style="margin-bottom:10px">${[["nat", "Per natura"], ["cat", "Per categoria"]].map(([v, n]) => `<button class="${S.torta === v ? "attivo" : ""}" data-a="torta" data-v="${v}">${n}</button>`).join("")}</div>
@@ -883,7 +900,7 @@ function vistaTutto() {
     dopo: () => grafico("g-tutto", cfgSaldo(gA)) };
 }
 function elencoMov(el, vuoto) {
-  const L = el.slice().reverse(), ent = el.filter((m) => m.cent > 0 && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0), usc = el.filter((m) => m.cent < 0 && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0);
+  const L = el.slice().reverse(), ent = el.filter((m) => fraEntrate(m) && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0), usc = el.filter((m) => !fraEntrate(m) && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0);
   if (!L.length) return `<div class="card vuoto">${vuoto}</div>`;
   return `<div class="tabella-box excel" style="max-height:calc(100vh - 220px)"><table id="tab-elenco"><thead><tr><th>Data</th><th>Conto</th><th>Movimento</th><th>Natura · Categoria</th><th class="n">Importo</th><th class="n">Saldo del conto dopo</th><th>Stato</th></tr></thead><tbody>
     ${L.map((m) => `<tr class="clic" data-a="apri-mov" data-id="${m.id}"><td class="num">${fmtD(m.data)}</td><td>${chipConto(m.conto)}</td><td>${esc(titoloMov(m))}${dettaglioMov(m) ? `<br><span class="tag">${esc(dettaglioMov(m))}</span>` : ""}</td>
@@ -902,7 +919,7 @@ function tabellaPeriodi(el, f) {
     if (m.stato === "inbox") dc[i] += m.cent;
     if (giroconto(m)) { giro[i] += m.cent; continue; }
     const kc = m.categoria || "Da classificare";
-    if (m.cent > 0) { add(ent, kc, i, m.cent); if (m.stato === "inbox") dcCella["e|" + kc + "|" + i] = dcCella["e|" + i] = 1; }
+    if (fraEntrate(m)) { add(ent, kc, i, m.cent); if (m.stato === "inbox") dcCella["e|" + kc + "|" + i] = dcCella["e|" + i] = 1; }
     else { const n = m.natura || ""; usc[n] = usc[n] || {}; add(usc[n], kc, i, m.cent); if (m.stato === "inbox") dcCella["u|" + n + "|" + kc + "|" + i] = dcCella["n|" + n + "|" + i] = dcCella["u|" + i] = 1; }
   }
   const somma = (t) => P.map((_, i) => Object.values(t).reduce((s, a) => s + a[i], 0));
@@ -971,6 +988,7 @@ function scelteInb(m) {
 function rigaInb(m) {
   const az = m.badge === "doppione"
     ? `<button class="btn piccolo" data-a="scarta" data-id="${m.id}">Scarta</button><button class="btn piccolo" data-a="tieni" data-id="${m.id}">È vero, tienilo</button>`
+    : m.in_attesa && m.sparito ? `${m.forse_sostituito_da ? `<button class="btn piccolo prim" data-a="sostituisci" data-id="${m.id}">È lo stesso</button>` : ""}<button class="btn piccolo" data-a="scarta" data-id="${m.id}">Scarta</button>`   // in attesa e non più in banca (011, g1-g2)
     : `<button class="btn piccolo prim" data-a="conferma" data-id="${m.id}"${m.in_attesa ? ' disabled title="Ancora in attesa in banca: si conferma quando è contabilizzato"' : ""}>Conferma</button>`;
   const det = dettaglioMov(m);
   return `<div class="inb-r" data-id="${m.id}">
@@ -1008,7 +1026,7 @@ function vistaInbox() {
         <td style="max-width:260px"><b style="font-weight:600">${m.coppia ? "Giroconto " + daA(m) : esc(titoloMov(m))}</b><br><span class="tag">${SICURI.includes(m.badge) ? "● sicuro" : m.badge === "doppione" ? "⧉ doppione" : "○ da guardare"} · ${m.in_attesa ? "in attesa in banca · " : ""}${fonteInb(m)}</span></td>
         <td class="n">${impInb(m)}</td>
         <td><div class="scelte">${scelteInb(m)}</div>${avvisoSerieInb(m)}</td>
-        <td>${m.badge === "doppione" ? `<button class="btn piccolo" data-a="scarta" data-id="${m.id}">Scarta</button> <button class="btn piccolo" data-a="tieni" data-id="${m.id}">Tienilo</button>` : ""}</td></tr>`).join("")}
+        <td>${m.badge === "doppione" ? `<button class="btn piccolo" data-a="scarta" data-id="${m.id}">Scarta</button> <button class="btn piccolo" data-a="tieni" data-id="${m.id}">Tienilo</button>` : m.in_attesa && m.sparito ? `${m.forse_sostituito_da ? `<button class="btn piccolo" data-a="sostituisci" data-id="${m.id}">È lo stesso</button> ` : ""}<button class="btn piccolo" data-a="scarta" data-id="${m.id}">Scarta</button>` : ""}</td></tr>`).join("")}
       </tbody></table></div>
       <div class="filtri" style="margin-top:12px"><span class="tag">Le righe sicure sono già spuntate. Quelle da guardare le spunti tu quando ti tornano.</span><span style="margin-left:auto"></span><button class="btn prim" data-a="spuntate" ${n ? "" : "disabled"}>Conferma le righe spuntate (${n})</button></div>`;
   } else {
@@ -1106,7 +1124,7 @@ function vistaMovimenti() {
         <td><button class="btn piccolo" data-a="ser-vedi" data-v="${esc(titoloMov(ult))}">Vedi i movimenti</button></td></tr>`; }).join("")}
       </tbody></table></div><p class="formula">Qui cambi natura o categoria a <b>tutta la serie</b> di un beneficiario: i movimenti già confermati e quelli che arriveranno. Per cambiarne uno solo, aprilo dall'elenco.</p>` : '<div class="card vuoto">Nessun beneficiario con questi filtri.</div>';
   } else {
-    const L = el.slice().reverse(), ent = el.filter((m) => m.cent > 0 && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0), usc = el.filter((m) => m.cent < 0 && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0);
+    const L = el.slice().reverse(), ent = el.filter((m) => fraEntrate(m) && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0), usc = el.filter((m) => !fraEntrate(m) && !giroconto(m) && !m.in_attesa).reduce((s, m) => s + m.cent, 0);
     const fc = `<tr class="filtri-col"><th><input type="date" data-c="m-data" value="${f.data}" min="${f.dal}" max="${f.al}" title="Un giorno"></th>
       <th><select data-c="m-conto"><option value="tutti">Tutti</option>${CB.map((c) => `<option value="${c.id}"${S.conto === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></th>
       <th><input type="search" data-c="m-descr" value="${esc(f.descr)}" placeholder="Cerca…"></th>
@@ -1138,28 +1156,32 @@ function cambiaSerie(k, campo, v) {
 }
 
 /* ══════════════ CASSA GIORNO PER GIORNO ══════════════ */
-// gli addebiti delle carte scritti a mano e non ancora arrivati: «attesi» nel giorno di addebito, sul conto di addebito
+// gli addebiti delle carte scritti a mano e non ancora arrivati: «attesi» sul conto di addebito (regola del database, _carte_stato):
+// un mese è chiuso solo dall'addebito confermato come Carta (chiuso_da = addebito_id): allora conta solo quello. Un possibile addebito
+// in Inbox (proposta_da) non chiude niente (review g2): la cassa conta l'attesa e il movimento, la cifra più bassa, e l'avviso chiede di confermarlo.
+// Un mese aperto pesa dal giorno di addebito; se quel giorno è passato e l'addebito non è arrivato, l'attesa resta e pesa da domani (conta).
 function attesiCarte() {
   const out = [];
   for (const cm of D.carte_mesi) {
-    const k = CONTO[cm.carta]; if (!k || cm.addebito_id || !k.attivo || !k.conto_addebito || !k.giorno_addebito || !CB.some((c) => c.id === k.conto_addebito)) continue;
+    const k = CONTO[cm.carta]; if (!k || cm.addebito_id || cm.chiuso_da || !k.attivo || !k.conto_addebito || !k.giorno_addebito || !CB.some((c) => c.id === k.conto_addebito)) continue;
     const mese = cm.mese.slice(0, 7), ult = +finemese(cm.mese).slice(8);
-    const data = `${mese}-${String(Math.min(k.giorno_addebito, ult)).padStart(2, "0")}`;
+    const data = cm.data || `${mese}-${String(Math.min(k.giorno_addebito, ult)).padStart(2, "0")}`;
     if (data < INIZIO) continue;
-    out.push({ carta: k.id, conto: k.conto_addebito, data, cent: -cm.saldo_cent, nome: `Addebito ${k.nome}`, mese });
+    const conta = cm.conta_dal || (data > OGGI ? data : piu(OGGI, 1));
+    out.push({ carta: k.id, conto: k.conto_addebito, data, conta, ritardo: data <= OGGI, cent: -cm.saldo_cent, nome: `Addebito ${k.nome}`, mese, proposta: cm.proposta_da || null });
   }
-  return out.sort((a, b) => a.data.localeCompare(b.data));
+  return out.sort((a, b) => a.conta.localeCompare(b.conta) || a.data.localeCompare(b.data));
 }
-// saldo di un giorno = movimenti veri fino a quel giorno (anche con data dopo oggi) + addebiti attesi delle carte dopo oggi, fino a quel giorno
+// saldo di un giorno = movimenti veri fino a quel giorno (anche con data dopo oggi) + addebiti attesi delle carte dal giorno in cui pesano, fino a quel giorno
 function giorniCassa(dal, al) {
   const att = attesiCarte(), out = [], cum = {};
   CB.forEach((c) => cum[c.id] = 0);
   for (let d = dal; d <= al; d = piu(d, 1)) {
     const voci = [], prima = { ...cum }, base = giorno(d).saldo;
     MOV.filter((m) => m.data === d && m.stato !== "scartato").forEach((m) => voci.push({ tipo: m.in_attesa ? "sospeso" : m.stato === "inbox" ? "inbox" : "libro", m, conto: m.conto, cent: m.cent, dopo: m.in_attesa ? null : DOPO[m.id] + prima[m.conto] }));
-    att.filter((a) => a.data === d).forEach((a) => {
-      if (d > OGGI) { cum[a.conto] += a.cent; voci.push({ tipo: "atteso", a, conto: a.conto, cent: a.cent, dopo: base[a.conto] + cum[a.conto] }); }
-      else voci.push({ tipo: "mancato", a, conto: a.conto, cent: a.cent, dopo: null });
+    att.filter((a) => a.ritardo && a.data === d).forEach((a) => voci.push({ tipo: "mancato", a, conto: a.conto, cent: a.cent, dopo: null }));
+    att.filter((a) => a.conta === d).forEach((a) => {
+      cum[a.conto] += a.cent; voci.push({ tipo: "atteso", a, conto: a.conto, cent: a.cent, dopo: base[a.conto] + cum[a.conto] });
     });
     const saldo = {}; CB.forEach((c) => saldo[c.id] = base[c.id] + cum[c.id]);
     out.push({ d, voci, saldo, tot: CB.reduce((t, c) => t + saldo[c.id], 0) });
@@ -1167,8 +1189,8 @@ function giorniCassa(dal, al) {
   return out;
 }
 function vistaCassa() {
-  const att = attesiCarte().filter((a) => a.data > OGGI && a.data <= piu(OGGI, 62));
-  const al = att.length && att[att.length - 1].data > finemese(OGGI) ? att[att.length - 1].data : finemese(OGGI);
+  const att = attesiCarte().filter((a) => a.conta > OGGI && a.conta <= piu(OGGI, 62));
+  const al = att.length && att[att.length - 1].conta > finemese(OGGI) ? att[att.length - 1].conta : finemese(OGGI);
   const dal = S.cassaDal === "sett" ? (piu(OGGI, -7) < INIZIO ? INIZIO : piu(OGGI, -7)) : INIZIO;
   const tutti = giorniCassa(piu(INIZIO, -1), al), gg = tutti.filter((x) => x.d >= dal);
   const cols = contiSel(), fut = tutti.findIndex((x) => x.d > OGGI);
@@ -1184,7 +1206,7 @@ function vistaCassa() {
     for (const v of vv) {
       const ico = { libro: "✓", inbox: "⧗", sospeso: "⏸", atteso: "◌", mancato: "◌" }[v.tipo];
       const nome = v.m ? `${esc(titoloMov(v.m))} ${giroconto(v.m) ? chipNat("Giroconto") : `${chipNat(v.m.natura)} ${v.m.categoria ? `<span class="chip cat">${esc(v.m.categoria)}</span>` : ""}`}` : `${esc(v.a.nome)} ${chipNat("Carta")}`;
-      const tag = { libro: "", inbox: ' <span class="tag">in Inbox da confermare</span>', sospeso: ' <span class="tag">in attesa in banca: non è ancora nel saldo</span>', atteso: ' <span class="tag">atteso: scritto da te in Carte</span>', mancato: ' <span class="tag">atteso, non ancora arrivato dalla banca: non è nel saldo</span>' }[v.tipo];
+      const tag = { libro: "", inbox: ' <span class="tag">in Inbox da confermare</span>', sospeso: ' <span class="tag">in attesa in banca: non è ancora nel saldo</span>', atteso: v.a && v.a.proposta ? (MID[v.a.proposta] && MID[v.a.proposta].stato === "libro" ? ' <span class="tag">atteso: c\'è un addebito confermato da collegare al mese</span>' : ' <span class="tag">atteso: in Inbox c\'è un possibile addebito, confermalo</span>') : v.a && v.a.ritardo ? ` <span class="tag">atteso dal ${fmtD(v.a.data)}, non ancora arrivato dalla banca</span>` : ' <span class="tag">atteso: scritto da te in Carte</span>', mancato: ' <span class="tag">atteso, non ancora arrivato dalla banca: pesa sul saldo da domani</span>' }[v.tipo];
       righe.push(`<tr class="voce ${v.tipo}" data-giorno="${x.d}" ${v.m ? `data-a="apri-mov" data-id="${v.m.id}" style="cursor:pointer"` : `data-a="vai" data-v="carte" style="cursor:pointer"`}>
         <td class="voce"><span class="ico">${ico}</span>${nome}${tag}</td><td>${chipConto(v.conto)}</td><td class="n num ${v.cent > 0 ? "pos" : ""}">${fmtE(v.cent)}</td>
         ${cols.map((c) => `<td class="saldo ${c.id === v.conto ? "mio" : "fioco"} ${c.id === v.conto && v.dopo != null && c.soglia_cent > 0 && v.dopo < c.soglia_cent ? "basso" : ""}">${c.id === v.conto ? (v.dopo == null ? "–" : fmtE(v.dopo, false)) : ""}</td>`).join("")}${cols.length > 1 ? "<td></td>" : ""}</tr>`);
@@ -1226,11 +1248,11 @@ function vistaCarte() {
     righe.forEach((x) => mesi.add(x.mese.slice(0, 7)));
     return `<div class="card"><h3>▭ ${esc(k.nome)} ${k.conto_addebito ? chipConto(k.conto_addebito) : ""}${k.attivo ? "" : ' <span class="tag">spenta</span>'}</h3><div class="sotto">${k.giorno_addebito ? `addebito il ${k.giorno_addebito} di ogni mese` : "giorno di addebito da scrivere in Impostazioni"}${k.conto_addebito ? ` su ${esc(nomeConto(k.conto_addebito))}` : ""}</div>
     <div class="tabella-box excel"><table><thead><tr><th>Mese</th><th>Addebito il</th><th class="n">Saldo scritto da te</th><th class="n">Addebitato davvero</th><th class="n">Differenza</th></tr></thead><tbody>
-    ${[...mesi].sort().map((m) => { const r = righe.find((x) => x.mese.slice(0, 7) === m), vero = r && r.addebito_id && MID[r.addebito_id] ? -MID[r.addebito_id].cent : null;
+    ${[...mesi].sort().map((m) => { const r = righe.find((x) => x.mese.slice(0, 7) === m), idv = r && r.addebito_id, vero = idv && MID[idv] ? -MID[idv].cent : null, proposta = r && !r.addebito_id && r.proposta_da && MID[r.proposta_da];
       const d = k.giorno_addebito ? `${m}-${String(Math.min(k.giorno_addebito, +finemese(m + "-01").slice(8))).padStart(2, "0")}` : null;
       return `<tr><td>${nomeMese(m)}</td><td class="num">${d ? fmtD(d) : "–"}</td>
         <td class="n">${r && r.addebito_id ? `<span class="num">${fmtE(r.saldo_cent, false)}</span>` : `<input class="cella num" data-c="carta-saldo" data-k="${k.id}" data-m="${m}-01" placeholder="scrivi il saldo" value="${r ? euroCampo(r.saldo_cent) : ""}">`}</td>
-        <td class="n num">${vero != null ? fmtE(vero, false) : r ? `<span class="tag">${d && d < OGGI ? "non ancora arrivato" : "da addebitare"}</span>` : ""}</td>
+        <td class="n num">${vero != null ? fmtE(vero, false) : proposta ? (proposta.stato === "libro" ? `<span class="tag">addebito confermato (${fmtE(-proposta.cent, false)}) da collegare: vedi gli avvisi</span>` : `<span class="tag">possibile addebito in Inbox (${fmtE(-proposta.cent, false)}): confermalo</span>`) : r ? `<span class="tag">${d && d < OGGI ? "non ancora arrivato" : "da addebitare"}</span>` : ""}</td>
         <td class="n num ${vero != null && vero !== r.saldo_cent ? "neg" : ""}">${vero != null ? fmtE(r.saldo_cent - vero) : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`; }).join("")}</div>
     <p class="formula">L'addebito della carta sul conto è uno spostamento dal conto alla carta: quando arriveranno gli acquisti, saranno loro a contare nelle spese. Per aggiungere una carta, cambiarne il giorno o il conto: <a href="#impostazioni">Impostazioni</a>.</p>` };
 }
@@ -1578,7 +1600,11 @@ document.addEventListener("click", (e) => {
       }
       return render();
     }
-    case "scarta": if (!m) return; return fa(async () => { const r = await rpc("scarta", { mid: m.id }); return { msg: "Doppione scartato: non entra nei saldi", annulla: annullaOp(r.operazione) }; });
+    case "carta-collega": { const mid = +d.mid, mv = MID[mid]; if (!mid || !mv) return;   // Diego collega proprio l'addebito mostrato (011, review g3): si annulla
+      return fa(async () => { const x = await rpc("collega_carta", { p_carta: +d.k, p_mese: d.m, p_movimento: mid });
+        return { msg: `Collegato «${esc(titoloMov(mv))}» (${fmtE(mv.cent)}) al saldo della carta di ${nomeMese(d.m.slice(0, 7))}`, annulla: annullaOp(x.operazione) }; }); }
+    case "sostituisci": if (!m || !m.forse_sostituito_da) return; return fa(async () => { const r = await rpc("sostituisci", { p_attesa: m.id, p_nuovo: m.forse_sostituito_da }); return { msg: "Fatto: è lo stesso movimento, quello in attesa esce dai conti", annulla: annullaOp(r.operazione) }; });
+    case "scarta": if (!m) return; return fa(async () => { const r = await rpc("scarta", { mid: m.id }); return { msg: m.badge === "doppione" ? "Doppione scartato: non entra nei saldi" : "Scartato: non è più in banca", annulla: annullaOp(r.operazione) }; });
     case "tieni": if (!m) return; return fa(async () => { const r = await rpc("tieni", { mid: m.id }); return { msg: "Tenuto: ora è tra quelli da guardare", annulla: annullaOp(r.operazione) }; });
     case "no-giro": if (!m) return; return fa(async () => { const r = await rpc("non_giroconto", { mid: m.id }); return { msg: "Separati in due movimenti da guardare", annulla: annullaOp(r.operazione) }; });
     case "nuova-cat-no": S.nuovaCat = null; return render();
